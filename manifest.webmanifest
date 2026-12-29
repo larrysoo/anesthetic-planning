@@ -1,0 +1,17 @@
+{
+  "name": "麻醉計劃產生器 Anaesthesia Plan Builder",
+  "short_name": "麻醉計劃",
+  "description": "床邊麻醉計劃：輸入共病與術式，產出術前準備、麻醉方式、氣道計劃與劑量、術中目標與術後處理。成人、小兒、產科三種模式。",
+  "lang": "zh-Hant",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4f6f7",
+  "theme_color": "#0d6e7c",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

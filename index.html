@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0d6e7c">
+<title>麻醉計劃產生器</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="麻醉計劃">
+<meta name="claude:search" content="A bedside anaesthesia planning tool. Enter a patient's age, body size, comorbidities, airway exam and the planned operation, and it builds a full peri-operative plan: ASA class, RCRI, ARISCAT, STOP-BANG and Apfel scores, fasting and medication-hold instructions, choice of technique, an airway plan with weight-based induction doses, monitoring and access, intra-operative targets, a regional block for that procedure, PONV prophylaxis and post-operative disposition. Two-column teal clinical interface with a copyable plan.">
+<style>
+:root{
+  color-scheme:light dark;
+  --teal:light-dark(#0d6e7c,#39a7b6); --teal-d:light-dark(#095059,#8ad3de);
+  --bg:light-dark(#f4f6f7,#0e1618); --card:light-dark(#fff,#152226);
+  --ink:light-dark(#1a2225,#e6eef0); --muted:light-dark(#5d6b70,#93a6ac);
+  --line:light-dark(#e1e6e8,#26383d);
+  --warn:light-dark(#b54708,#f0a868); --warnb:light-dark(#fff4e6,#2c2113);
+  --bad:light-dark(#b42318,#f08a80); --badb:light-dark(#fee4e2,#2e1715);
+  --ok:light-dark(#067647,#5dc08c); --okb:light-dark(#e7f6ec,#11261b);
+  --soft:light-dark(#eef3f4,#1b2b30);
+}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);overflow-x:clip;
+  font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Noto Sans TC",Roboto,sans-serif}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+h1,h2,h3,h4{line-height:1.15;margin:0}
+button{font:inherit;cursor:pointer}
+input,select{font:inherit;color:var(--ink)}
+
+header.top{position:sticky;top:0;z-index:9;background:var(--teal);color:#fff;
+  padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header.top h1{font-size:19px;font-weight:650;letter-spacing:.2px}
+header.top .sub{font-size:12px;opacity:.85;flex:1}
+header.top button{background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:8px;
+  padding:7px 13px;font-size:13px;font-weight:600;min-height:38px}
+header.top button:hover{background:rgba(255,255,255,.3)}
+
+.wrap{max-width:1240px;margin:0 auto;padding:16px;display:grid;gap:16px;
+  grid-template-columns:minmax(0,370px) minmax(0,1fr);align-items:start}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.col{display:grid;gap:14px;min-width:0}
+.sticky{position:sticky;top:74px}
+@media(max-width:900px){.sticky{position:static}}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.card>h2{font-size:15px;margin-bottom:3px}
+.card>h2+.hint{font-size:12.5px;color:var(--muted);margin:0 0 12px}
+h3.sec{font-size:11.5px;letter-spacing:.06em;color:var(--teal-d);font-weight:700;
+  margin:16px 0 8px;padding-bottom:5px;border-bottom:1px solid var(--line)}
+h3.sec:first-of-type{margin-top:4px}
+
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:10px}
+.f{display:flex;flex-direction:column;gap:3px}
+.f label{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.03em}
+.f input,.f select{padding:9px 10px;border:1.5px solid var(--line);border-radius:9px;
+  background:var(--card);width:100%;font-size:16px;min-height:42px}
+.f input:focus,.f select:focus{outline:none;border-color:var(--teal)}
+.f.wide{grid-column:1/-1}
+
+.derived{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.derived span{font-size:11.5px;background:var(--soft);border-radius:999px;padding:3px 10px;
+  font-variant-numeric:tabular-nums;color:var(--muted)}
+.derived span b{color:var(--ink);font-variant-numeric:tabular-nums}
+
+.chk{display:flex;align-items:flex-start;gap:9px;padding:6px 0;font-size:14px;cursor:pointer}
+.chk input{width:21px;height:21px;margin:1px 0 0;accent-color:var(--teal);flex:none}
+.chk em{font-style:normal;color:var(--muted);font-size:12px;display:block}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 14px}
+
+.out{display:grid;gap:14px}
+.out .card{border-left:4px solid var(--teal)}
+.out h2{font-size:16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.out p{margin:8px 0;font-size:14.5px}
+.out ul{margin:8px 0;padding-inline-start:20px;font-size:14.5px}
+.out li{margin:5px 0}
+.out li b{font-variant-numeric:tabular-nums}
+
+.pill{display:inline-block;font-size:11px;font-weight:700;padding:2px 9px;border-radius:999px;
+  background:var(--soft);color:var(--muted);white-space:nowrap}
+.pill.ok{background:var(--okb);color:var(--ok)}
+.pill.warn{background:var(--warnb);color:var(--warn)}
+.pill.bad{background:var(--badb);color:var(--bad)}
+
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px}
+.kpi{border:1px solid var(--line);border-radius:11px;padding:10px 12px;background:var(--card)}
+.kpi b{display:block;font-size:25px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi span{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+.kpi small{display:block;font-size:11.5px;margin-top:4px;font-weight:600}
+.kpi.bad b{color:var(--bad)}.kpi.warn b{color:var(--warn)}.kpi.ok b{color:var(--ok)}
+
+.box{border-radius:11px;padding:11px 13px;margin:10px 0;font-size:14px;border:1px solid}
+.box.bad{background:var(--badb);border-color:light-dark(#f5b5ad,#5a2a24)}
+.box.warn{background:var(--warnb);border-color:light-dark(#f3d2a6,#5a4420)}
+.box.ok{background:var(--okb);border-color:light-dark(#bfe6cd,#1e4a32)}
+.box b{display:block;margin-bottom:3px}
+.box ul{margin:6px 0 0;padding-inline-start:19px;font-size:14px}
+
+table{width:100%;border-collapse:collapse;font-size:13.5px;margin:8px 0}
+th,td{border-bottom:1px solid var(--line);padding:7px 9px;text-align:start;vertical-align:top}
+th{font-size:11px;letter-spacing:.04em;color:var(--muted);font-weight:700;background:var(--soft)}
+td.num,th.num{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
+td b{font-variant-numeric:tabular-nums}
+.foot{max-width:1240px;margin:0 auto;padding:4px 16px 40px;font-size:12.5px;color:var(--muted)}
+@media(max-width:600px){
+  table{font-size:13px}
+  .scroll .name{position:sticky;inset-inline-start:0;width:34vw;background:var(--card)}
+  .stack thead{display:none}
+  .stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}
+  .stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}
+  .stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;
+    white-space:normal;color:var(--muted);font-size:12px}
+  .stack td:empty{display:none}
+}
+@media print{header.top,.left,button{display:none}.wrap{display:block}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="top">
+  <h1>麻醉計劃產生器</h1>
+  <span class="sub">v1.0.0 · Anaesthesia plan builder · 共病 + 術式 → 術前/術中/術後</span>
+  <button id="bCopy">複製計劃</button>
+  <button id="bDemo">範例病人</button>
+  <button id="bClear">清空</button>
+</header>
+
+<div class="wrap">
+  <div class="col left">
+    <div class="card">
+      <h2>Patient 病人</h2>
+      <p class="hint">體重與身高決定所有劑量的計算基礎。</p>
+      <div class="fields">
+        <div class="f"><label>AGE 歲</label><input type="number" id="age" inputmode="numeric" placeholder="68"></div>
+        <div class="f"><label>SEX 性別</label><select id="sex"><option value="M">男 Male</option><option value="F">女 Female</option></select></div>
+        <div class="f"><label>WEIGHT kg</label><input type="number" id="wt" inputmode="decimal" placeholder="72"></div>
+        <div class="f"><label>HEIGHT cm</label><input type="number" id="ht" inputmode="numeric" placeholder="165"></div>
+        <div class="f"><label>SpO₂ % (room air)</label><input type="number" id="spo2" inputmode="numeric" placeholder="96"></div>
+        <div class="f"><label>Hb g/dL</label><input type="number" id="hb" inputmode="decimal" placeholder="12.5"></div>
+        <div class="f"><label>Cr mg/dL</label><input type="number" id="cr" inputmode="decimal" placeholder="1.0"></div>
+        <div class="f"><label>FUNCTION 功能</label><select id="mets">
+          <option value="good">≥ 4 METs（可爬兩層樓）</option>
+          <option value="poor">&lt; 4 METs 或不明</option>
+        </select></div>
+      </div>
+      <div class="derived" id="derived"></div>
+    </div>
+
+    <div class="card">
+      <h2>Surgery 術式</h2>
+      <p class="hint">決定風險分層、區域阻斷與術後去向。</p>
+      <div class="fields">
+        <div class="f wide"><label>PROCEDURE 手術</label><select id="proc"></select></div>
+        <div class="f"><label>URGENCY 時程</label><select id="urg">
+          <option value="elective">Elective 常規</option>
+          <option value="urgent">Urgent 緊急</option>
+          <option value="emergency">Emergency 急診</option>
+        </select></div>
+        <div class="f"><label>DURATION 預計時長</label><select id="dur">
+          <option value="1">&lt; 2 h</option><option value="2">2–3 h</option><option value="3">&gt; 3 h</option>
+        </select></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Airway 氣道評估</h2>
+      <div class="fields">
+        <div class="f"><label>MALLAMPATI</label><select id="mp">
+          <option value="1">I</option><option value="2">II</option><option value="3">III</option><option value="4">IV</option>
+        </select></div>
+        <div class="f"><label>MOUTH OPENING</label><select id="mo">
+          <option value="0">≥ 3 cm</option><option value="1">&lt; 3 cm</option>
+        </select></div>
+      </div>
+      <div class="two" id="airwayChk"></div>
+    </div>
+
+    <div class="card">
+      <h2>Comorbidity 共病</h2>
+      <p class="hint">勾選後右側計劃即時更新。</p>
+      <div id="comorb"></div>
+    </div>
+  </div>
+
+  <div class="col out" id="out"></div>
+</div>
+
+<footer class="foot">
+  本工具依一般成人麻醉照護原則與公開風險評分（RCRI、ARISCAT、STOP-BANG、Apfel、ASRA 區域麻醉抗凝建議）製作，供受訓臨床人員床邊參考。
+  所有劑量為一般成人建議範圍，須依本院protocol、藥廠仿單與臨床判斷核對後給予；本工具不取代麻醉科醫師的術前訪視與臨床判斷。
+</footer>
+
+<script>
+{
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r1 = n => Math.round(n*10)/10;
+const rng = (lo,hi,u) => `${Math.round(lo)}–${Math.round(hi)} ${u}`;
+
+/* ---------------- reference data ---------------- */
+
+/* tier: 1 low, 2 intermediate, 3 high (ESC/AHA cardiac risk of the procedure)
+   rcriHigh: counts as "high-risk surgery" in RCRI (intraperitoneal / intrathoracic / suprainguinal vascular)
+   inc: ARISCAT incision site — 'upper' upper abdominal, 'thor' intrathoracic, '' peripheral
+   block: suggested regional technique, nx: neuraxial feasible */
+const PROCS = [
+  ['cataract','Cataract / minor ophthalmic 白內障',1,0,'','Topical ± sub-Tenon block',0],
+  ['endo','GI endoscopy 內視鏡',1,0,'','—',0],
+  ['breast','Breast surgery 乳房手術',1,0,'','PECS II or serratus anterior plane block',0],
+  ['hernia','Inguinal hernia repair 疝氣',1,0,'','Ilioinguinal / iliohypogastric block + infiltration',1],
+  ['arthro','Knee arthroscopy 關節鏡',1,0,'','Adductor canal block',1],
+  ['turp','TURP / cystoscopy 泌尿內視鏡',2,0,'','Spinal anaesthesia',1],
+  ['hystero','Hysterectomy / major gynae 婦科大手術',2,1,'upper','TAP block or quadratus lumborum block',1],
+  ['lapchole','Laparoscopic cholecystectomy / appendicectomy 腹腔鏡',2,1,'upper','TAP block + port-site infiltration',0],
+  ['tka','Total knee arthroplasty 全膝置換',2,0,'','Adductor canal block + IPACK',1],
+  ['tha','Total hip arthroplasty 全髖置換',2,0,'','PENG or fascia iliaca block',1],
+  ['hipfx','Hip fracture fixation 髖部骨折',3,0,'','Fascia iliaca / PENG block — give in ED',1],
+  ['spine','Spine instrumentation 脊椎內固定',2,0,'','Erector spinae plane block',0],
+  ['shoulder','Shoulder surgery 肩部手術',1,0,'','Interscalene block（COPD/對側橫膈麻痺時避免）',0],
+  ['hand','Forearm / hand surgery 前臂手部',1,0,'','Supraclavicular or axillary block',0],
+  ['foot','Foot / ankle surgery 足踝',1,0,'','Popliteal sciatic + saphenous block',1],
+  ['thyroid','Thyroidectomy 甲狀腺',2,0,'','Bilateral superficial cervical plexus block',0],
+  ['headneck','Major head & neck / free flap 頭頸重建',2,0,'','—（長時間、共享氣道）',0],
+  ['carotid','Carotid endarterectomy 頸動脈內膜切除',2,0,'','Cervical plexus block (awake option)',0],
+  ['lap','Open colorectal / major intraperitoneal 開腹大手術',3,1,'upper','Thoracic epidural or TAP + rectus sheath',1],
+  ['whipple','Whipple / hepatectomy / oesophagectomy 上腹大手術',3,1,'upper','Thoracic epidural (T7–8)',1],
+  ['emlap','Emergency laparotomy 緊急剖腹',3,1,'upper','Rectus sheath / TAP（血行穩定後）',0],
+  ['vats','VATS / lung resection 胸腔鏡肺切除',3,1,'thor','Paravertebral or erector spinae block',0],
+  ['thoracotomy','Thoracotomy 開胸',3,1,'thor','Thoracic epidural or paravertebral block',0],
+  ['aaa','Open aortic / major vascular 主動脈重建',3,1,'upper','Thoracic epidural',0],
+  ['evar','EVAR / endovascular 血管腔內治療',2,0,'','—',1],
+  ['cardiac','Cardiac surgery (CPB) 心臟手術',3,1,'thor','Parasternal / ESP block',0],
+  ['crani','Craniotomy 開顱',3,0,'','Scalp block',0],
+  ['trauma','Major trauma / damage control 重大創傷',3,1,'upper','—（復甦優先）',0],
+
+  /* ---- Obstetric 產科 ---- */
+  ['csect','Caesarean section — elective 擇期剖腹產',2,0,'','Spinal with intrathecal morphine; TAP or QL block if GA',1,'obs'],
+  ['csect_em','Caesarean section — category 1 緊急剖腹產',3,0,'','硬脊膜外導管已在位則 top-up，否則 GA + RSI',1,'obs'],
+  ['obs_labour','Labour epidural analgesia 無痛分娩',1,0,'','Lumbar epidural or CSE',1,'obs'],
+  ['obs_instr','Instrumental delivery / perineal repair 產鉗、會陰修補',1,0,'','Epidural top-up, spinal, or pudendal block',1,'obs'],
+  ['obs_erpc','ERPC / retained placenta 子宮內容物清除、胎盤滯留',2,0,'','Spinal（血行穩定時）',1,'obs'],
+  ['obs_pph','Postpartum haemorrhage — EUA / laparotomy 產後出血',3,1,'upper','—（復甦優先，多需 GA）',0,'obs'],
+  ['obs_cerclage','Cervical cerclage 子宮頸環紮',1,0,'','Spinal',1,'obs'],
+  ['obs_ecv','External cephalic version 胎位外轉術',1,0,'','Spinal or epidural + tocolysis',1,'obs'],
+  ['obs_ectopic','Ectopic pregnancy laparoscopy 子宮外孕腹腔鏡',2,1,'upper','Port-site infiltration（常為低血容急診）',0,'obs'],
+  ['obs_nonobs','Non-obstetric surgery in pregnancy 孕期非產科手術',2,0,'','依術式選擇；區域麻醉優先',1,'obs'],
+
+  /* ---- Paediatric 小兒 ---- */
+  ['paed_ent','Tonsillectomy ± adenoidectomy 扁桃腺／腺樣體切除',2,0,'','外科局部浸潤；避免長效鴉片類',0,'paed'],
+  ['paed_myringo','Myringotomy / grommets 中耳通氣管',1,0,'','—（短小，面罩或 LMA）',0,'paed'],
+  ['paed_hernia','Inguinal hernia / hydrocele 疝氣、陰囊水腫',1,0,'','Caudal block or ilioinguinal block',0,'paed'],
+  ['paed_circ','Circumcision / hypospadias 包皮、尿道下裂',1,0,'','Caudal or dorsal penile nerve block',0,'paed'],
+  ['paed_orchi','Orchidopexy 隱睪固定',1,0,'','Caudal block',0,'paed'],
+  ['paed_strab','Strabismus surgery 斜視矯正',1,0,'','Topical ± sub-Tenon（注意動眼心反射）',0,'paed'],
+  ['paed_dental','Dental rehabilitation 全身麻醉牙科',1,0,'','Local infiltration by dentist（共享氣道、鼻管）',0,'paed'],
+  ['paed_mri','MRI / CT sedation 影像檢查鎮靜',1,0,'','—（遠端照護、磁場相容設備）',0,'paed'],
+  ['paed_appy','Appendicectomy 闌尾切除',2,1,'upper','TAP block + port-site infiltration',0,'paed'],
+  ['paed_pylor','Pyloromyotomy 幽門肌切開',2,1,'upper','Local infiltration（先矯正代謝性鹼中毒）',0,'paed'],
+  ['paed_intus','Intussusception / bowel obstruction 腸套疊、腸阻塞',3,1,'upper','—（飽胃、脫水）',0,'paed'],
+  ['paed_fracture','Closed reduction / limb fracture 骨折復位',1,0,'','Brachial plexus or fascia iliaca block',0,'paed'],
+  ['paed_cleft','Cleft lip / palate repair 唇顎裂修補',2,0,'','Infraorbital or maxillary nerve block',0,'paed'],
+  ['paed_foreign','Airway foreign body / bronchoscopy 氣道異物',3,0,'','—（共享氣道，保留自主呼吸）',0,'paed'],
+  ['paed_neuro','Neonatal / infant major surgery 新生兒大手術',3,1,'upper','Caudal or epidural（依術式）',0,'paed'],
+];
+
+const AIRWAY = [
+  ['tmd','TMD &lt; 6 cm 甲頦距短'],
+  ['neck','Limited neck extension 頸部活動受限'],
+  ['beard','Beard / edentulous 面罩不易密合'],
+  ['dentition','Loose or prominent teeth 牙齒鬆動'],
+  ['dxhx','Previous difficult intubation 曾插管困難'],
+  ['radio','Neck radiotherapy / mass / stridor 頸部放療、腫瘤或喘鳴'],
+];
+
+const COMORB = [
+  ['Cardiac 心血管',[
+    ['cad','Ischaemic heart disease / prior MI','RCRI'],
+    ['stent','Coronary stent placed &lt; 12 months 冠狀動脈支架一年內',''],
+    ['chf','Heart failure 心衰竭','RCRI'],
+    ['as','Severe aortic stenosis 重度主動脈瓣狹窄',''],
+    ['af','Atrial fibrillation / arrhythmia 心律不整',''],
+    ['cied','Pacemaker or ICD 節律器／去顫器',''],
+    ['htn','Hypertension 高血壓',''],
+    ['pulmhtn','Pulmonary hypertension 肺動脈高壓',''],
+  ]],
+  ['Respiratory 呼吸',[
+    ['copd','COPD 慢性阻塞性肺病',''],
+    ['asthma','Asthma 氣喘',''],
+    ['osa','Obstructive sleep apnoea 睡眠呼吸中止',''],
+    ['snore','Loud snoring 打鼾大聲',''],
+    ['tired','Daytime tiredness 白天嗜睡',''],
+    ['apnea','Observed apnoea 旁人目擊呼吸中止',''],
+    ['smoke','Current smoker 吸菸中',''],
+    ['uri','URI within 4 weeks 四週內上呼吸道感染',''],
+  ]],
+  ['Renal · hepatic · endocrine 腎／肝／內分泌',[
+    ['ckd','CKD（eGFR &lt; 60）',''],
+    ['hd','Dialysis 透析中',''],
+    ['cirrhosis','Cirrhosis / portal hypertension 肝硬化',''],
+    ['dm','Diabetes — oral agents 口服降糖藥',''],
+    ['dmins','Diabetes — insulin treated 使用胰島素','RCRI'],
+    ['glp1','GLP-1 receptor agonist 腸泌素',''],
+    ['sglt2','SGLT2 inhibitor',''],
+    ['steroid','Chronic steroid 長期類固醇',''],
+  ]],
+  ['Neuro · frailty 神經／衰弱',[
+    ['cva','Stroke / TIA 腦中風','RCRI'],
+    ['seizure','Epilepsy 癲癇',''],
+    ['dementia','Dementia / cognitive impairment 失智',''],
+    ['frail','Frailty, falls, or dependent ADL 衰弱',''],
+  ]],
+  ['Haematology 血液',[
+    ['doac','DOAC（apixaban / rivaroxaban / edoxaban / dabigatran）',''],
+    ['warfarin','Warfarin',''],
+    ['p2y12','Clopidogrel / ticagrelor / prasugrel',''],
+    ['aspirin','Aspirin',''],
+    ['bleed','Known bleeding disorder 凝血異常',''],
+  ]],
+  ['GI · other 腸胃與其他',[
+    ['gerd','GERD / hiatus hernia 胃食道逆流',''],
+    ['fullstomach','Full stomach, ileus, or bowel obstruction 飽胃／腸阻塞',''],
+    ['ponv','Previous PONV or motion sickness 術後噁心嘔吐病史',''],
+    ['mh','Malignant hyperthermia susceptibility 惡性高熱體質',''],
+    ['preg','Pregnant 懷孕',''],
+  ]],
+  ['Obstetric 產科',[
+    ['preeclampsia','Pre-eclampsia / gestational hypertension 子癇前症',''],
+    ['hellp','HELLP or platelets &lt; 100 ×10⁹/L',''],
+    ['praevia','Placenta praevia / accreta spectrum 前置或植入性胎盤',''],
+    ['pphrisk','PPH risk（multiple gestation、polyhydramnios、prolonged labour、previous PPH）',''],
+    ['epiduralin','Labour epidural already in situ 已有硬脊膜外導管',''],
+    ['fetaldistress','Fetal distress / category 1 urgency 胎兒窘迫',''],
+  ],'obs'],
+  ['Paediatric 小兒',[
+    ['exprem','Ex-premature, &lt; 60 weeks post-conceptual age 早產兒',''],
+    ['chd','Congenital heart disease 先天性心臟病',''],
+    ['syndrome','Syndromic / craniofacial airway（Down、Pierre Robin、Treacher Collins）',''],
+    ['adenotonsil','Adenotonsillar hypertrophy 腺樣體／扁桃腺肥大',''],
+    ['devdelay','Developmental delay / autism 發展遲緩',''],
+    ['parent','Severe separation anxiety 需術前鎮靜或家長陪同',''],
+  ],'paed'],
+];
+
+/* ---------------- build the form ---------------- */
+const cat = p => p[7]||'adult';
+const opt = p => `<option value="${p[0]}">${esc(p[1].replace(/&amp;/g,'&'))}</option>`;
+$('proc').innerHTML = [['adult','Adult 成人'],['obs','Obstetric 產科'],['paed','Paediatric 小兒']]
+  .map(([k,lbl])=>`<optgroup label="${lbl}">${PROCS.filter(p=>cat(p)===k).map(opt).join('')}</optgroup>`).join('');
+$('airwayChk').innerHTML = AIRWAY.map(([id,l])=>
+  `<label class="chk"><input type="checkbox" id="${id}"><span>${l}</span></label>`).join('');
+$('comorb').innerHTML = COMORB.map(([g,items,mode])=>
+  `<div class="grp"${mode?` data-mode="${mode}"`:''}><h3 class="sec">${esc(g)}</h3><div class="two">`+items.map(([id,l,tag])=>
+  `<label class="chk"><input type="checkbox" id="${id}"><span>${l}${tag?` <span class="pill">${tag}</span>`:''}</span></label>`
+  ).join('')+`</div></div>`).join('');
+
+const on = id => !!$(id)?.checked;
+const numv = id => { const v = parseFloat($(id)?.value); return Number.isFinite(v)?v:null; };
+
+/* ---------------- derived body metrics ---------------- */
+function body(P){
+  const wt=numv('wt'), ht=numv('ht'), sex=$('sex').value, age=numv('age');
+  const o={wt,ht,sex,age};
+  o.paed = (age!=null && age<16) || cat(P)==='paed';
+  o.obs  = cat(P)==='obs' || on('preg');
+
+  if(o.paed){
+    /* 小兒：所有劑量以實際體重計；成人的 IBW/LBW/PBW 公式在此不適用 */
+    o.ibw=o.lbm=o.abw=o.pbw=wt;
+    if(wt&&ht) o.bmi = wt/((ht/100)**2);
+    if(wt){
+      o.maint = wt<=10 ? wt*4 : wt<=20 ? 40+(wt-10)*2 : 60+(wt-20);   /* 4-2-1 mL/h */
+      o.ebv = (age<0.08?90 : age<1?80 : age<12?75 : 70) * wt;          /* mL */
+      o.bolus = wt*10;
+    }
+    if(age!=null){
+      o.ettC = age<1 ? 3.5 : age<2 ? 4.0 : age/4 + 3.5;   /* cuffed ID mm */
+      o.ettU = age<1 ? 3.5 : age<2 ? 4.5 : age/4 + 4;     /* uncuffed ID mm */
+      o.ettD = age<1 ? 10 : Math.round((age/2 + 12)*2)/2;  /* 唇端深度 cm */
+    }
+    o.lma = wt==null ? null : wt<5?'1':wt<10?'1.5':wt<20?'2':wt<30?'2.5':wt<50?'3':wt<70?'4':'5';
+    return o;
+  }
+
+  if(ht){
+    o.ibw = (sex==='M'?50:45.5) + 0.9*(ht-152.4);
+    o.pbw = (sex==='M'?50:45.5) + 0.91*(ht-152.4);
+    if(o.ibw<30) o.ibw=30;
+    if(o.pbw<30) o.pbw=30;
+  }
+  if(wt&&ht){
+    o.bmi = wt/((ht/100)**2);
+    o.lbm = sex==='M' ? 9270*wt/(6680+216*o.bmi) : 9270*wt/(8780+244*o.bmi);
+    o.abw = o.ibw + 0.4*(wt-o.ibw);
+    if(o.abw>wt) o.abw=wt;
+  }
+  const cr=numv('cr');
+  if(cr&&wt&&age) o.crcl = ((140-age)*wt/(72*cr))*(sex==='F'?0.85:1);
+  return o;
+}
+
+/* ---------------- scores ---------------- */
+function scores(b,P){
+  const s={};
+  /* RCRI (Lee) */
+  const rc=[];
+  if(P[3]) rc.push('High-risk surgery（intraperitoneal / intrathoracic / suprainguinal vascular）');
+  if(on('cad')) rc.push('Ischaemic heart disease');
+  if(on('chf')) rc.push('Heart failure');
+  if(on('cva')) rc.push('Cerebrovascular disease');
+  if(on('dmins')) rc.push('Insulin-treated diabetes');
+  if((numv('cr')||0) > 2) rc.push('Creatinine &gt; 2 mg/dL');
+  s.rcri = rc.length; s.rcriItems = rc;
+  s.mace = [3.9,6.0,10.1,15][Math.min(rc.length,3)];
+
+  /* ARISCAT — post-operative pulmonary complications */
+  let a=0; const ai=[];
+  const age=b.age||0;
+  if(age>80){a+=16;ai.push('Age &gt; 80 (+16)');} else if(age>50){a+=3;ai.push('Age 51–80 (+3)');}
+  const sp=numv('spo2');
+  if(sp!=null){ if(sp<=90){a+=24;ai.push('SpO₂ ≤ 90% (+24)');} else if(sp<=95){a+=8;ai.push('SpO₂ 91–95% (+8)');} }
+  if(on('uri')){a+=17;ai.push('Respiratory infection &lt; 1 month (+17)');}
+  if((numv('hb')||99)<=10){a+=11;ai.push('Preoperative Hb ≤ 10 g/dL (+11)');}
+  if(P[4]==='upper'){a+=15;ai.push('Upper abdominal incision (+15)');}
+  if(P[4]==='thor'){a+=24;ai.push('Intrathoracic incision (+24)');}
+  const d=+$('dur').value;
+  if(d===2){a+=16;ai.push('Duration 2–3 h (+16)');} else if(d===3){a+=23;ai.push('Duration &gt; 3 h (+23)');}
+  if($('urg').value==='emergency'){a+=8;ai.push('Emergency procedure (+8)');}
+  s.ariscat=a; s.ariscatItems=ai;
+  s.ppcRisk = a<26 ? ['Low','1.6%','ok'] : a<45 ? ['Intermediate','13.3%','warn'] : ['High','42.1%','bad'];
+
+  /* STOP-BANG */
+  let sb=0; const sbi=[];
+  if(on('snore')){sb++;sbi.push('Snoring');}
+  if(on('tired')){sb++;sbi.push('Tired');}
+  if(on('apnea')){sb++;sbi.push('Observed apnoea');}
+  if(on('htn')){sb++;sbi.push('Pressure (hypertension)');}
+  if((b.bmi||0)>35){sb++;sbi.push('BMI &gt; 35');}
+  if(age>50){sb++;sbi.push('Age &gt; 50');}
+  if(b.sex==='M'){sb++;sbi.push('Gender male');}
+  if(on('osa')){sb=Math.max(sb,5);sbi.push('Diagnosed OSA');}
+  s.stopbang=sb; s.stopbangItems=sbi;
+
+  /* PONV — Apfel in adults, POVOC (Eberhart) in children */
+  if(b.paed){
+    let pv=0; const pvi=[];
+    if((b.age||0)>=3){pv++;pvi.push('Age ≥ 3 y');}
+    if(+$('dur').value>=1){pv++;pvi.push('Surgery ≥ 30 min');}
+    if(P[0]==='paed_strab'){pv++;pvi.push('Strabismus surgery');}
+    if(on('ponv')){pv++;pvi.push('History of POV in child or relative');}
+    s.apfel=pv; s.apfelItems=pvi; s.povoc=true;
+    s.ponvRisk=[9,10,30,55,70][pv];
+  }else{
+    let ap=0; const api=[];
+    if(b.sex==='F'){ap++;api.push('Female');}
+    if(!on('smoke')){ap++;api.push('Non-smoker');}
+    if(on('ponv')){ap++;api.push('History of PONV / motion sickness');}
+    ap++; api.push('Expected post-operative opioids');
+    s.apfel=ap; s.apfelItems=api;
+    s.ponvRisk=[10,21,39,61,79][ap];
+  }
+
+  /* ASA suggestion */
+  const severe = on('chf')||on('as')||on('pulmhtn')||on('hd')||on('cirrhosis')||on('stent')||(b.bmi||0)>40
+    ||on('chd')||on('hellp')||on('praevia');
+  const nsys = ['cad','chf','copd','asthma','osa','ckd','hd','cirrhosis','dm','dmins','cva','htn','af',
+    'chd','exprem','syndrome','adenotonsil','preeclampsia','praevia'].filter(on).length;
+  let asa = nsys===0 ? 1 : severe ? 3 : nsys<=2 ? 2 : 3;
+  if(on('hd')&&on('chf')) asa=4;
+  if(b.obs && asa<2) asa=2;   /* 懷孕本身即 ASA II */
+  if($('urg').value==='emergency') s.asaE=true;
+  s.asa=asa;
+
+  /* difficult airway */
+  let da=0; const dai=[];
+  if(+$('mp').value>=3){da+=2;dai.push('Mallampati '+['','I','II','III','IV'][+$('mp').value]);}
+  if(+$('mo').value){da+=2;dai.push('Mouth opening < 3 cm');}
+  if(on('tmd')){da+=1;dai.push('Thyromental distance < 6 cm');}
+  if(on('neck')){da+=2;dai.push('Limited neck extension');}
+  if(on('beard')){da+=1;dai.push('Beard or edentulous — mask seal');}
+  if(on('dxhx')){da+=3;dai.push('Previous difficult intubation');}
+  if(on('radio')){da+=3;dai.push('Neck radiotherapy, mass or stridor');}
+  if((b.bmi||0)>35){da+=1;dai.push('BMI > 35');}
+  if(on('osa')){da+=1;dai.push('OSA');}
+  if(on('syndrome')){da+=3;dai.push('Syndromic or craniofacial airway');}
+  if(on('adenotonsil')){da+=1;dai.push('Adenotonsillar hypertrophy');}
+  if(b.obs){da+=1;dai.push('Pregnancy — 氣道水腫、乳房阻礙、去氧飽和快');}
+  s.da=da; s.daItems=dai;
+  return s;
+}
+
+/* ---------------- render ---------------- */
+function card(title,pill,inner){
+  return `<div class="card"><h2>${title}${pill||''}</h2>${inner}</div>`;
+}
+function box(kind,title,items){
+  return `<div class="box ${kind}"><b>${title}</b>${items?`<ul>${items.map(i=>`<li>${i}</li>`).join('')}</ul>`:''}</div>`;
+}
+function tbl(head,rows,cls){
+  return `<div class="${cls==='stack'?'':'scroll'}"><table class="${cls||''}"><thead><tr>${
+    head.map(h=>`<th${/^#/.test(h)?' class="num"':''}>${h.replace(/^#/,'')}</th>`).join('')
+  }</tr></thead><tbody>${rows.map(r=>`<tr>${
+    r.map((c,i)=>`<td${/^#/.test(head[i])?' class="num"':(i===0?' class="name"':'')}>${c}</td>`).join('')
+  }</tr>`).join('')}</tbody></table></div>`;
+}
+
+function render(){
+  const P=PROCS.find(p=>p[0]===$('proc').value), b=body(P), s=scores(b,P);
+  const urg=$('urg').value, out=[];
+
+  /* --- mode: show only the comorbidity groups that apply --- */
+  document.querySelectorAll('.grp[data-mode]').forEach(g=>{
+    g.style.display = (g.dataset.mode==='paed'&&b.paed)||(g.dataset.mode==='obs'&&b.obs) ? '' : 'none';
+  });
+
+  /* --- derived chips --- */
+  $('derived').innerHTML = !b.wt ? '<span>輸入年齡與體重後顯示換算</span>'
+    : b.paed ? [
+      b.bmi?['BMI',r1(b.bmi)]:null,
+      b.maint?['維持輸液',Math.round(b.maint)+' mL/h']:null,
+      b.bolus?['Bolus 10 mL/kg',Math.round(b.bolus)+' mL']:null,
+      b.ebv?['EBV',Math.round(b.ebv)+' mL']:null,
+      b.lma?['LMA',b.lma+' 號']:null,
+      b.ettC?['ETT cuffed',r1(Math.round(b.ettC*2)/2)+' mm']:null,
+    ].filter(Boolean).map(([k,v])=>`<span>${k} <b>${v}</b></span>`).join('')
+    : !b.ht ? '<span>輸入身高後顯示 BMI、IBW、LBW、PBW</span>' : [
+      ['BMI',r1(b.bmi)],['IBW',r1(b.ibw)+' kg'],['LBW',r1(b.lbm)+' kg'],
+      ['ABW',r1(b.abw)+' kg'],['PBW',r1(b.pbw)+' kg'],
+      b.crcl?['CrCl',Math.round(b.crcl)+' mL/min']:null,
+    ].filter(Boolean).map(([k,v])=>`<span>${k} <b>${v}</b></span>`).join('');
+
+  if(!b.wt||b.age==null||(!b.ht&&!b.paed)){
+    $('out').innerHTML = card('先填入年齡與體重'+(b.paed?'':'、身高'),'',
+      '<p>劑量、潮氣容積與多數風險評分都需要這些值。按上方的範例按鈕可以看一份完整的計劃長什麼樣子。</p>');
+    return;
+  }
+
+  const obese=(b.bmi>30), morbid=(b.bmi>40);
+  const rsi = on('fullstomach')||urg==='emergency'||on('preg')||(on('gerd')&&obese)||on('ileus');
+
+  /* ============ 1. risk summary ============ */
+  const ppc=s.ppcRisk, adultScores = !b.paed && !b.obs;
+  const kpi=[];
+  if(adultScores){
+    kpi.push(`<div class="kpi ${s.rcri>=2?'bad':s.rcri===1?'warn':'ok'}"><b>${s.rcri}</b><span>RCRI</span><small>30-day MACE ≈ ${s.mace}%</small></div>`);
+    kpi.push(`<div class="kpi ${ppc[2]}"><b>${s.ariscat}</b><span>ARISCAT</span><small>${ppc[0]} PPC ${ppc[1]}</small></div>`);
+    kpi.push(`<div class="kpi ${s.stopbang>=5?'bad':s.stopbang>=3?'warn':'ok'}"><b>${s.stopbang}</b><span>STOP-BANG</span><small>${s.stopbang>=5?'High OSA risk':s.stopbang>=3?'Intermediate':'Low'}</small></div>`);
+  }else if(b.obs&&!b.paed){
+    kpi.push(`<div class="kpi warn"><b>RSI</b><span>Aspiration</span><small>一律視為飽胃</small></div>`);
+  }else{
+    kpi.push(`<div class="kpi"><b>${b.age<1?Math.round(b.age*12)+'<span style="font-size:14px"> mo</span>':b.age}</b><span>Age</span><small>${r1(b.wt)} kg</small></div>`);
+    kpi.push(`<div class="kpi"><b>${b.ettC?r1(Math.round(b.ettC*2)/2):'—'}</b><span>ETT cuffed mm</span><small>深度 ${b.ettD||'—'} cm · LMA ${b.lma||'—'}</small></div>`);
+    kpi.push(`<div class="kpi"><b>${b.maint?Math.round(b.maint):'—'}</b><span>維持輸液 mL/h</span><small>Bolus ${Math.round(b.bolus)} mL · EBV ${Math.round(b.ebv)} mL</small></div>`);
+  }
+  kpi.push(`<div class="kpi ${s.apfel>=3?'warn':'ok'}"><b>${s.apfel}</b><span>${s.povoc?'POVOC':'Apfel'}</span><small>PONV ≈ ${s.ponvRisk}%</small></div>`);
+  kpi.push(`<div class="kpi ${s.da>=4?'bad':s.da>=2?'warn':'ok'}"><b>${s.da}</b><span>Airway index</span><small>${s.da>=4?'Plan for difficulty':s.da>=2?'Some predictors':'No predictors'}</small></div>`);
+
+  out.push(card('Risk summary 風險分層',
+    `<span class="pill ${(adultScores&&(s.rcri>=2||ppc[2]==='bad'))||s.da>=4?'bad':(adultScores&&(s.rcri===1||ppc[2]==='warn'))||s.da>=2?'warn':'ok'}">ASA ${s.asa}${s.asaE?'E':''}</span>`
+    +(b.paed?'<span class="pill">Paediatric</span>':'')+(b.obs?'<span class="pill">Obstetric</span>':''),
+    `<div class="kpis">${kpi.join('')}</div>
+    <p><b>${esc(P[1].replace(/&amp;/g,'&'))}</b> · ${urg==='elective'?'elective':urg==='urgent'?'urgent':'emergency'} · surgical cardiac risk tier ${P[2]} of 3 · expected ${['','< 2 h','2–3 h','> 3 h'][+$('dur').value]}.</p>
+    ${b.paed?`<p style="font-size:13px;color:var(--muted)">RCRI、ARISCAT 與 STOP-BANG 皆未在兒童族群驗證，此模式下不顯示；PONV 改用小兒的 POVOC（Eberhart）評分。</p>`:''}
+    ${b.obs&&!b.paed?`<p style="font-size:13px;color:var(--muted)">RCRI、ARISCAT 與 STOP-BANG 均未在產科族群驗證，此模式下不顯示。產婦的風險評估以共病、胎盤位置、出血風險與氣道為主。</p>`:''}
+    ${adultScores&&s.rcriItems.length?`<p class="hint" style="font-size:13px;color:var(--muted)">RCRI 計入：${s.rcriItems.join('、')}。</p>`:''}
+    ${adultScores&&s.ariscatItems.length?`<p class="hint" style="font-size:13px;color:var(--muted)">ARISCAT 計入：${s.ariscatItems.join('、')}。</p>`:''}
+    ${adultScores&&$('mets').value==='poor'&&(s.rcri>=1||P[2]===3)?box('warn','Poor functional capacity with elevated cardiac risk',
+      ['&lt; 4 METs 且 RCRI ≥ 1：考慮術前 BNP/NT-proBNP，異常者術後連續 48–72 h troponin 監測（MINS surveillance）。',
+       '功能狀態不佳本身不是取消手術的理由，但應提高術後監測層級。']):''}
+    ${on('stent')?box('bad','Coronary stent within 12 months',
+      ['與心臟科討論：DES 置放後常規手術建議延後 ≥ 6 個月（最少 3 個月）；BMS ≥ 1 個月。',
+       '若無法延後：維持 aspirin，P2Y12 的停用期間縮到最短，術後盡早恢復，並安排可做 PCI 的院所。']):''}
+    ${on('as')?box('bad','Severe aortic stenosis',
+      ['維持竇性心律、前負荷與後負荷；避免心搏過速與體循環阻力驟降。',
+       '低劑量分次誘導、早期使用 phenylephrine、備 arterial line（誘導前置放）。',
+       '避免單次大劑量 spinal；若需神經阻斷，優先 incremental epidural 或 CSE。']):''}
+    ${on('pulmhtn')?box('bad','Pulmonary hypertension',
+      ['避免缺氧、高碳酸血症、酸血症與 PEEP 過高 —— 都會升高 PVR。',
+       '維持右心冠狀動脈灌流：早期 noradrenaline／vasopressin，避免低血壓。',
+       '備吸入性 NO 或 prostacyclin，術後 ICU。']):''}
+    ${on('mh')?box('bad','Malignant hyperthermia susceptibility',
+      ['全程 trigger-free：不用吸入性麻醉劑與 suxamethonium。改用 TIVA（propofol + opioid）與 rocuronium。',
+       '更換麻醉機呼吸回路與鈉石灰，以高流量 O₂ 沖洗機器（依機型 20–104 分鐘）或使用活性碳濾器。',
+       'Dantrolene 1 mg/kg（= <b>'+Math.round(b.wt)+' mg</b>）立即可取得，可重複至 10 mg/kg（= <b>'+Math.round(b.wt*10)+' mg</b>）。']):''}
+    ${on('preeclampsia')||on('hellp')?box('bad','Pre-eclampsia',
+      ['<b>MgSO₄</b>：4 g 靜脈注射 20 分鐘給完，續 1 g/h；監測膝反射、呼吸速率與尿量，中毒時 calcium gluconate 10 mL 10% 解救。鎂會延長非去極化神經肌肉阻斷劑作用 —— 劑量減少並用 TOF 監測。',
+       '血壓控制：labetalol、hydralazine 或口服 nifedipine，目標收縮壓 &lt; 160 mmHg（預防腦出血）。',
+       on('hellp')?'<b>血小板 &lt; 100</b>：神經軸麻醉前需新的血小板數與趨勢；一般以 ≥ 70–80 ×10⁹/L 且穩定為門檻，下降快速時改全身麻醉。':'神經軸麻醉前確認血小板數（通常 ≥ 70–80 ×10⁹/L 且趨勢穩定）。',
+       '氣道水腫更明顯，備小一號氣管內管；避免輸液過量（肺水腫是主要死因之一）。']):''}
+    ${on('praevia')?box('bad','Placenta praevia / accreta spectrum',
+      ['預期大量出血：術前備血、兩條大口徑靜脈、動脈導管、血液回收與大量輸血啟動流程。',
+       '與產科、泌尿科與介入放射科事前討論（必要時 cell salvage、子宮動脈球囊）。',
+       'Accreta 常需改為全身麻醉；即使以神經軸開始也要備妥轉全麻的器械。']):''}
+    ${on('pphrisk')||P[0]==='obs_pph'?box('warn','Postpartum haemorrhage preparation',
+      ['四個 T：Tone、Trauma、Tissue、Thrombin。',
+       'Oxytocin 3 U 緩慢靜脈注射（可重複），續 2.5–10 U/h 輸注；ergometrine 0.5 mg IM（高血壓、子癇前症禁用）；carboprost 250 µg IM 每 15 分鐘，最多 2 mg（氣喘慎用）；misoprostol 800 µg 直腸給藥。',
+       'Tranexamic acid <b>1 g</b> 靜脈注射，越早越好（&lt; 3 小時內）。',
+       '產科出血的 fibrinogen 目標 &gt; 2 g/L —— 比一般創傷門檻高；早期給 fibrinogen 補充品。']):''}
+    ${on('chd')?box('bad','Congenital heart disease',
+      ['取得最近的心臟超音波與心臟科評估：分流方向、心室功能、肺動脈壓、是否有殘餘病灶。',
+       '所有靜脈管路嚴格<b>排除氣泡</b>（右至左分流會造成異常栓塞）。',
+       '維持病人平時的血行平衡 —— 單心室循環避免過度換氣與高濃度氧造成肺血流竊取。',
+       '依病灶與術式評估是否需要感染性心內膜炎預防性抗生素。']):''}
+    ${on('exprem')?box('bad','Ex-premature infant',
+      ['矯正年齡 &lt; 60 週：術後有<b>呼吸暫停</b>風險，即使短小手術也需術後至少 12 小時的呼吸監測，不得當日出院。',
+       '可考慮 caffeine citrate 10 mg/kg 靜脈注射降低術後呼吸暫停。',
+       '合併貧血（Hct &lt; 30%）風險更高 —— 術前確認血色素。']):''}
+    ${on('uri')&&b.paed?box('warn','Recent URI in a child',
+      ['單純流鼻水、無發燒、活動力正常：通常可以進行，但喉痙攣與支氣管痙攣風險增加。',
+       '有膿性分泌物、發燒 &gt; 38 °C、咳痰、喘鳴或活動力差：擇期手術建議延後 <b>2–4 週</b>（下呼吸道感染延後 4–6 週）。',
+       '若仍進行：盡量用面罩或 LMA 取代氣管內管、避免氣道刺激、準備喉痙攣處置。']):''}
+    `));
+
+  /* ============ 2. pre-op ============ */
+  const holds=[];
+  if(on('warfarin')) holds.push(['Warfarin','停 5 天；手術當日晨確認 INR &lt; 1.5','高血栓風險（機械瓣、近期 VTE、CHA₂DS₂-VASc 高）才需 bridging']);
+  if(on('doac')) holds.push(['DOAC',
+    (b.crcl&&b.crcl<50 ? 'CrCl '+Math.round(b.crcl)+' mL/min：dabigatran 停 4–5 天；Xa 抑制劑停 2–3 天'
+      : '低出血風險術式停 1 天（24 h）；高出血風險或神經阻斷停 2 天（48 h）'),
+    'DOAC 不做 bridging；dabigatran 依 CrCl 延長']);
+  if(on('p2y12')) holds.push(['P2Y12 inhibitor','Clopidogrel 停 5–7 天、ticagrelor 3–5 天、prasugrel 7 天',on('stent')?'支架一年內：先與心臟科討論再停':'']);
+  if(on('aspirin')) holds.push(['Aspirin', (on('cad')||on('stent')||P[0]==='carotid') ? '續用（次級預防、支架、CEA）' : '非血管手術且僅初級預防可停 7 天','顱內、脊椎與眼後房手術須停']);
+  if(on('sglt2')) holds.push(['SGLT2 inhibitor','停 3–4 天（euglycaemic DKA）','術前與術後測 ketone 與 anion gap']);
+  if(on('glp1')) holds.push(['GLP-1 agonist','依 2024 多學會共識：不必常規停藥。術前 24 h 清流質、術前以胃部超音波評估；有腸胃症狀者以飽胃處理','禁食時間照常規；有殘胃內容則 RSI']);
+  if(on('dm')) holds.push(['Oral hypoglycaemics','手術當日停 metformin 與 sulfonylurea','每小時測血糖，目標 140–180 mg/dL']);
+  if(on('dmins')) holds.push(['Insulin','長效減量至 70–80%（術前晚與當日晨）；停短效；長時間手術用 insulin infusion','']);
+  if(on('htn')) holds.push(['ACEI / ARB','手術當日晨停（避免誘導後頑固低血壓）','β-blocker 與 statin 照常服用，不要新開 β-blocker']);
+  if(on('steroid')) holds.push(['Chronic steroid','照常服用 + 依手術大小給 stress dose：小 25 mg、中 50–75 mg、大 100–150 mg hydrocortisone/天','']);
+
+  const labs=[];
+  if(b.paed){
+    labs.push('<b>健康兒童接受小手術不需任何例行術前檢查</b> —— 病史與理學檢查即足夠。');
+    if(on('chd')) labs.push('心臟超音波與心臟科評估（分流方向、心室功能、肺動脈壓）');
+    if(on('exprem')) labs.push('血色素（早產兒貧血會增加術後呼吸暫停）');
+    if(P[2]>=2||(numv('hb')||99)<10) labs.push('CBC ± 血型與交叉配血（依預估失血量）');
+    if(on('syndrome')) labs.push('既往麻醉與插管紀錄、頸椎影像（Down 症候群的寰樞椎不穩）');
+    if(P[0]==='paed_pylor') labs.push('<b>電解質與血液氣體</b> —— 確認鹼中毒與脫水已矯正才進手術室');
+  } else {
+  if(b.obs){
+    labs.push('CBC（血小板數）+ 血型與抗體篩檢');
+    if(on('preeclampsia')||on('hellp')) labs.push('肝功能、乳酸脫氫酶、凝血功能、尿蛋白（子癇前症嚴重度）');
+    if(on('praevia')) labs.push('交叉配血備血（依院內大量輸血流程預備）');
+  }
+  if(b.age>=65||s.rcri>=1||P[2]>=2) labs.push('12-lead ECG');
+  if(on('chf')||on('as')||on('pulmhtn')) labs.push('Echocardiography（若近期無或症狀改變）');
+  if(on('ckd')||on('hd')||on('dmins')||P[2]===3) labs.push('Electrolytes, creatinine');
+  if(P[2]>=2||on('bleed')||on('doac')||on('warfarin')) labs.push('CBC, PT/aPTT, type &amp; screen');
+  if(P[2]===3||(numv('hb')||99)<10) labs.push('Cross-match（依術式預估失血量）');
+  if(on('dm')||on('dmins')) labs.push('HbA1c（&gt; 8.5% 考慮術前優化）');
+  if(on('cied')) labs.push('Device interrogation &lt; 6 個月 + 廠牌/模式紀錄');
+  if(on('copd')||on('pulmhtn')) labs.push('Chest X-ray ± spirometry（視基礎狀況）');
+  if(on('cirrhosis')) labs.push('LFT, albumin, INR, platelets（Child-Pugh / MELD）');
+  }
+
+  out.push(card('Pre-operative preparation 術前準備','',
+    `<h3 class="sec">Fasting 禁食</h3>
+     <ul>${b.paed
+       ? `<li>Clear fluids 清流質 <b>2 h</b>（許多兒童中心已採 <b>1 h</b>，減少哭鬧、脫水與低血糖）· 母乳 <b>4 h</b> · 配方奶與牛奶 <b>6 h</b> · 固體食物 <b>6 h</b>。</li>
+          <li>排刀盡量把小小孩排在前面，並主動給清流質到規定時間為止 —— 過長的禁食沒有好處。</li>
+          ${(b.age||99)<1?'<li>嬰兒：長時間禁食易低血糖，術中含糖維持液與血糖監測要一併安排。</li>':''}`
+       : `<li>Clear fluids 清流質 <b>2 h</b>（含碳水飲料）· 母乳 <b>4 h</b> · 輕食 <b>6 h</b> · 油炸／肉類／全餐 <b>8 h</b>。</li>`}
+     ${rsi?'<li><b>此病人不適用一般禁食保證</b> —— 依飽胃處理，見下方氣道計劃的 RSI。</li>':''}
+     ${b.obs?'<li><b>懷孕 ≥ 20 週或產程中：一律視為飽胃。</b> 全身麻醉前給 sodium citrate 0.3 M 30 mL 口服 + ranitidine 或 omeprazole 靜脈注射；產程中高風險產婦可定期給制酸劑。</li>':''}
+     ${on('glp1')?'<li>GLP-1 使用者：術前 24 h 改清流質；誘導前以 gastric POCUS 確認殘胃內容。</li>':''}</ul>
+     ${holds.length?`<h3 class="sec">Medication hold 停藥</h3>${tbl(['Drug','Plan','Note'],holds,'stack')}`:''}
+     ${labs.length?`<h3 class="sec">Investigations 術前檢查</h3><ul>${labs.map(l=>`<li>${l}</li>`).join('')}</ul>`:''}
+     <h3 class="sec">Optimisation 優化</h3>
+     <ul>
+       ${on('smoke')?'<li>戒菸：術前 ≥ 4 週可降低傷口與肺部併發症；即使 48 h 也能改善攜氧能力。</li>':''}
+       ${(numv('hb')||99)<12?'<li>貧血：Hb '+numv('hb')+' g/dL —— 術前釐清缺鐵與否，擇期手術可考慮靜脈鐵劑。</li>':''}
+       ${on('osa')||s.stopbang>=5?'<li>OSA：術前持續使用自家 CPAP，並帶到院；術後第一晚恢復使用。</li>':''}
+       ${on('copd')?'<li>COPD：支氣管擴張劑最佳化；手術當日帶吸入劑；有感染徵象先治療。</li>':''}
+       ${on('frail')?'<li>衰弱：術前營養與譫妄風險評估，安排 ERAS 與早期活動；避免 benzodiazepine 前給藥。</li>':''}
+       ${on('cied')?'<li>CIED：取得廠牌、模式與依賴度。單極電燒或手術部位距裝置 &lt; 15 cm 時，ICD 的 tachytherapy 需關閉（磁鐵或程式設定），並備外部去顫貼片。</li>':''}
+       ${on('preg')?'<li>懷孕：20 週後左側傾斜 15°，避免主動脈腔靜脈壓迫；備胎心監測與新生兒科支援。</li>':''}
+       <li>擇期手術的知情同意、過敏史與上次麻醉紀錄（尤其插管等級與併發症）務必調閱。</li>
+     </ul>`));
+
+  /* ============ 3. technique ============ */
+  const nxBlocked=[];
+  if(on('doac')) nxBlocked.push('DOAC 需停足夠時間（Xa 抑制劑 72 h、dabigatran 依 CrCl 72–120 h 較安全）');
+  if(on('warfarin')) nxBlocked.push('Warfarin：INR 須 &lt; 1.5');
+  if(on('p2y12')) nxBlocked.push('P2Y12：clopidogrel 停 7 天、ticagrelor 5 天、prasugrel 7–10 天');
+  if(on('bleed')) nxBlocked.push('已知凝血異常');
+  if(on('as')) nxBlocked.push('重度 AS：避免單次大劑量 spinal 造成的 SVR 驟降');
+  const tech=[];
+  if(P[6]&&!nxBlocked.length) tech.push(['Neuraxial 神經軸',
+    b.obs?'<b>首選</b>':'可行且常為首選',
+    b.obs?'產婦死亡率較低、可清醒迎接新生兒、鞘內嗎啡術後止痛佳；僅在禁忌或極度緊急時改全身麻醉'
+      :'脊髓或硬脊膜外；下肢與下腹部手術可降低 PPC、譫妄與失血']);
+  else if(P[6]) tech.push(['Neuraxial 神經軸','此次不建議','見下方 ASRA 時程限制']);
+  if(b.paed) tech.push(['Inhalational induction 吸入誘導',
+    (b.age||99)<6||on('devdelay')||on('parent')?'<b>常用</b>：sevoflurane 面罩誘導，建立靜脈管路後再接續':'可用，視孩子配合度與是否已有靜脈管路',
+    '已有靜脈管路或飽胃風險時改靜脈誘導；氣道異物等情況需保留自主呼吸']);
+  tech.push(['General anaesthesia 全身麻醉',
+    on('mh')?'TIVA（trigger-free）':(obese||on('ponv')||s.apfel>=3)?'TIVA with propofol + remifentanil 佳':'Volatile or TIVA 皆可',
+    [on('mh')?'MH 體質：禁吸入性麻醉劑':'',obese?'肥胖：TIVA + BIS 可減少甦醒延遲':'',s.apfel>=3?'TIVA 本身即可降低 PONV':''].filter(Boolean).join('；')||'標準做法']);
+  if(P[5]!=='—') tech.push(['Regional block 區域阻斷',P[5].replace(/&amp;/g,'&'),'作為多模式止痛的主幹，不論是否採全麻']);
+
+  out.push(card('Anaesthetic technique 麻醉方式','',
+    tbl(['Option','Recommendation','Rationale'],tech,'stack')+
+    (nxBlocked.length?box('warn','Neuraxial / deep block timing（ASRA）',nxBlocked.concat(
+      ['預防劑量 enoxaparin 距穿刺 ≥ 12 h、治療劑量 ≥ 24 h；拔除導管後 ≥ 4 h 才恢復給藥。',
+       '深層或不可壓迫部位的神經阻斷（paravertebral、lumbar plexus、ESP）比照神經軸的時程。'])):'')+
+    (on('copd')&&P[0]==='shoulder'?box('warn','Interscalene block in COPD',
+      ['近乎 100% 會造成同側橫膈麻痺 —— 重度 COPD 請改 supraclavicular（遠端入路）、shoulder suprascapular + axillary nerve block，或降低容積。']):'')
+  ));
+
+  /* ============ 4. airway ============ */
+  const dose=(mgkg,base,unit)=>{
+    const w = base==='TBW'?b.wt : base==='IBW'?b.ibw : base==='LBW'?b.lbm : base==='ABW'?b.abw : b.pbw;
+    return Array.isArray(mgkg) ? `<b>${rng(mgkg[0]*w,mgkg[1]*w,unit)}</b>` : `<b>${Math.round(mgkg*w)} ${unit}</b>`;
+  };
+  const indDose=[];
+  const elderly=b.age>=70||on('frail')||on('chf')||on('as');
+  if(b.paed){
+    const inf=(b.age||99)<1;
+    indDose.push(['Atropine','0.02 mg/kg（最低 0.1 mg）','TBW',`<b>${Math.max(0.1,r1(b.wt*0.02)).toFixed(2)} mg</b>`,'嬰幼兒心輸出量依賴心跳；備在手邊']);
+    indDose.push(['Propofol',inf?'3–4 mg/kg':'2.5–3.5 mg/kg','TBW '+r1(b.wt)+' kg',
+      `<b>${rng(b.wt*(inf?3:2.5),b.wt*(inf?4:3.5),'mg')}</b>`,'兒童每公斤需求高於成人']);
+    indDose.push(['Ketamine','1–2 mg/kg IV（IM 4–6 mg/kg）','TBW',`<b>${rng(b.wt,b.wt*2,'mg')}</b>`,'無靜脈管路或血行不穩時']);
+    indDose.push(['Fentanyl','1–2 µg/kg','TBW',`<b>${rng(b.wt,b.wt*2,'µg')}</b>`,'']);
+    indDose.push(['Suxamethonium',inf?'2 mg/kg（嬰兒）':'1.5–2 mg/kg','TBW',
+      `<b>${rng(b.wt*(inf?2:1.5),b.wt*2,'mg')}</b>`,'先給 atropine 防心搏過緩；未確診肌肉病變的男童慎用']);
+    indDose.push(['Rocuronium', rsi?'1.2 mg/kg (RSI)':'0.6 mg/kg','TBW',
+      `<b>${Math.round(b.wt*(rsi?1.2:0.6))} mg</b>`,'']);
+    indDose.push(['Sugammadex','2 / 16 mg/kg','TBW',`<b>${Math.round(b.wt*2)} / ${Math.round(b.wt*16)} mg</b>`,'2 歲以上有適應症']);
+    indDose.push(['Dexamethasone','0.15 mg/kg（上限 8 mg）','TBW',`<b>${Math.min(8,r1(b.wt*0.15))} mg</b>`,'止吐 + 扁桃腺術後消腫']);
+    indDose.push(['Ondansetron','0.1 mg/kg（上限 4 mg）','TBW',`<b>${Math.min(4,r1(b.wt*0.1))} mg</b>`,'']);
+    indDose.push(['Paracetamol','15 mg/kg q6h（每日上限 60 mg/kg）','TBW',`<b>${Math.round(b.wt*15)} mg</b>`,'']);
+    indDose.push(['Ibuprofen','10 mg/kg q8h','TBW',`<b>${Math.round(b.wt*10)} mg</b>`,'3 個月以下、脫水或腎功能異常避免']);
+    indDose.push(['Morphine','0.05–0.1 mg/kg','TBW',`<b>${r1(b.wt*0.05)}–${r1(b.wt*0.1)} mg</b>`,
+      on('adenotonsil')||P[0]==='paed_ent'?'<b>OSA／扁桃腺手術：減半並加強監測</b>':'']);
+    indDose.push(['Midazolam（口服前給藥）','0.5 mg/kg（上限 20 mg）','TBW',`<b>${Math.min(20,r1(b.wt*0.5))} mg</b>`,
+      on('parent')?'此病人勾選分離焦慮 —— 可併用家長陪同誘導':'或 intranasal dexmedetomidine 1–2 µg/kg']);
+    indDose.push(['Adrenaline（過敏或急救）','10 µg/kg IV（IM 10 µg/kg，上限 500 µg）','TBW',
+      `<b>${Math.round(b.wt*10)} µg</b>`,'']);
+  } else {
+  indDose.push(['Propofol', elderly?'1.0–1.5 mg/kg':'1.5–2.5 mg/kg','LBW '+r1(b.lbm)+' kg',
+    dose(elderly?[1.0,1.5]:[1.5,2.5],'LBW','mg'), elderly?'分次給、等作用再加':'']);
+  if(on('as')||on('chf')||on('pulmhtn')||urg==='emergency')
+    indDose.push(['Etomidate','0.2–0.3 mg/kg','TBW '+r1(b.wt)+' kg',dose([0.2,0.3],'TBW','mg'),'血行穩定；單次劑量仍會抑制腎上腺']);
+  if(urg!=='elective'||on('as'))
+    indDose.push(['Ketamine','1–2 mg/kg','ABW '+r1(b.abw)+' kg',dose([1,2],'ABW','mg'),'創傷與低血容；肺高壓時慎用']);
+  indDose.push(['Fentanyl','1–3 µg/kg',(obese?'LBW ':'TBW ')+r1(obese?b.lbm:b.wt)+' kg',
+    dose([1,3],obese?'LBW':'TBW','µg'),'']);
+  indDose.push(['Lidocaine (IV)','1–1.5 mg/kg','TBW',dose([1,1.5],'TBW','mg'),'鈍化插管反應']);
+  if(rsi&&!on('mh')&&!on('hd')&&!(numv('cr')>2))
+    indDose.push(['Suxamethonium','1–1.5 mg/kg','TBW '+r1(b.wt)+' kg',dose([1,1.5],'TBW','mg'),'高血鉀、燒傷 &gt; 24 h、長期臥床、MH 體質禁用']);
+  indDose.push(['Rocuronium', rsi?'1.0–1.2 mg/kg (RSI)':'0.6 mg/kg','IBW '+r1(b.ibw)+' kg',
+    dose(rsi?[1.0,1.2]:0.6,'IBW','mg'), rsi?'肥胖者用 IBW 以免作用過久':'']);
+  indDose.push(['Sugammadex','2 / 4 / 16 mg/kg','TBW '+r1(b.wt)+' kg',
+    `<b>${Math.round(b.wt*2)} / ${Math.round(b.wt*4)} / ${Math.round(b.wt*16)} mg</b>`,
+    'TOF ≥ 2 顫搐 / PTC 1–2 / 立即逆轉 rocuronium']);
+  indDose.push(['Phenylephrine · ephedrine','50–100 µg · 5–10 mg','bolus','<b>50–100 µg</b> · <b>5–10 mg</b>','誘導前備妥在手']);
+  }
+  if(b.obs&&!b.paed){
+    indDose.push(['Spinal for caesarean','0.5% hyperbaric bupivacaine 10–12.5 mg + fentanyl 15 µg + morphine 100 µg','固定劑量',
+      '<b>2.0–2.5 mL</b> 0.5% bupivacaine','鞘內嗎啡者術後需 24 h 呼吸監測']);
+    indDose.push(['Phenylephrine infusion','25–50 µg/min 預防性啟動','固定劑量','<b>25–50 µg/min</b>',
+      '目標收縮壓 ≥ 基礎值 90%；心搏過緩時改 ephedrine']);
+    indDose.push(['Oxytocin','3 U 緩慢靜脈注射，續 2.5–10 U/h','固定劑量','<b>3 U</b> 緩推','快速大劑量會造成嚴重低血壓']);
+  }
+
+  const plan=[];
+  if(s.da>=4||on('radio')||on('dxhx')){
+    plan.push('<b>Plan A</b>：清醒彈性支氣管鏡插管（awake flexible scope），或在保留自主呼吸下吸入誘導。先備好局部麻醉的氣道表面麻醉。');
+    plan.push('<b>Plan B</b>：第二代聲門上氣道作為救援通氣。');
+    plan.push('<b>Plan C</b>：面罩 + 兩人技巧 + 口咽／鼻咽氣道。');
+    plan.push('<b>Plan D</b>：前頸急救通氣（scalpel–bougie–tube）—— 器械開箱放在手邊，並事先與團隊口頭宣告。');
+  }else{
+    plan.push(`<b>Plan A</b>：${rsi?'Rapid sequence induction':'標準誘導'} + ${s.da>=2?'video-laryngoscope 為第一選擇':'direct or video laryngoscopy'}（最多 3 次嘗試，每次都要改變條件）。`);
+    plan.push('<b>Plan B</b>：第二代聲門上氣道（i-gel / LMA ProSeal）。');
+    plan.push('<b>Plan C</b>：面罩通氣 + 叫人幫忙。');
+    plan.push('<b>Plan D</b>：前頸急救通氣。');
+  }
+  out.push(card('Airway plan 氣道計劃',
+    `<span class="pill ${s.da>=4?'bad':s.da>=2?'warn':'ok'}">${rsi?'RSI':'Standard induction'}</span>`,
+    (s.daItems.length?box(s.da>=4?'bad':'warn','Predictors present',s.daItems):box('ok','No major predictors on this exam',null))+
+    `<ul>${plan.map(p=>`<li>${p}</li>`).join('')}</ul>`+
+    (rsi?box('warn','Rapid sequence induction',[
+      '充分預氧（FiO₂ 1.0，8 次 vital capacity 呼吸或 3 分鐘潮氣呼吸），'+(obese?'<b>head-up 25°</b> 並':'')+'全程使用 apnoeic oxygenation（鼻導管 15 L/min）。',
+      '抽吸管接好並測試；視情況使用環狀軟骨加壓（阻礙視野時放開）。',
+      '給予神經肌肉阻斷後不做例行正壓通氣；若 SpO₂ 下降則以低壓力（&lt; 20 cmH₂O）輕柔通氣。',
+      on('ileus')||on('fullstomach')?'考慮誘導前放置鼻胃管減壓，誘導時抽空後拔除或維持抽吸。':''
+    ].filter(Boolean)):'')+
+    (obese?box('warn','Obesity BMI '+r1(b.bmi),[
+      'Ramped position（外耳道與胸骨切跡同一水平），預氧加 CPAP 10 cmH₂O。',
+      '去氧飽和時間短 —— 準備時間要比平常更前置。'
+    ]):'')+
+    `<h3 class="sec">Induction doses（依體重基礎計算）</h3>`+
+    tbl(['Drug','Dose','Weight basis','#Calculated','Note'],indDose,'stack')+
+    `<p style="font-size:12.5px;color:var(--muted)">${b.paed
+      ? '以上為一般小兒劑量範圍，全部以實際體重 <b>'+r1(b.wt)+' kg</b> 換算（成人的 IBW／LBW 公式不適用於兒童）；<b>給藥前請與本院小兒protocol及仿單核對</b>，並注意各藥的單次上限。'
+      : '以上為一般成人範圍並以本頁體重換算；<b>給藥前請與本院protocol及仿單核對</b>。腎／肝功能不全與高齡者先用下限。'}</p>`
+  ));
+
+  /* ============ 4b. paediatric specifics ============ */
+  if(b.paed){
+    const et = b.ettC ? r1(Math.round(b.ettC*2)/2) : null;
+    out.push(card('Paediatric specifics 小兒重點','<span class="pill">Paediatric</span>',
+      `<h3 class="sec">Equipment 器械尺寸</h3>
+       ${tbl(['Item','Size','Note'],[
+         ['ETT cuffed', et?`<b>${et} mm</b> ID`:'—', (b.age||99)<2?'新生兒與嬰兒：用 microcuff 並監測套囊壓 &lt; 20 cmH₂O':'公式 age/4 + 3.5；備上下各一號'],
+         ['ETT uncuffed', b.ettU?`<b>${r1(Math.round(b.ettU*2)/2)} mm</b> ID`:'—','公式 age/4 + 4；需有適當漏氣壓力'],
+         ['Depth at lip', b.ettD?`<b>${b.ettD} cm</b>`:'—','公式 age/2 + 12；插管後聽診雙側並確認 EtCO₂'],
+         ['LMA', b.lma?`<b>${b.lma} 號</b>`:'—','依體重選號'],
+         ['Laryngoscope',(b.age||99)<1?'<b>Straight blade</b>（Miller 0–1）':(b.age||99)<2?'Miller 1 或 Mac 1':'Macintosh 2–3','嬰兒會厭長而軟，直葉片較易挑起'],
+         ['Vascular access',(b.age||99)<1?'24 G（必要時骨內注射）':'22–24 G','急救時 90 秒內無靜脈管路即改骨內注射'],
+       ],'stack')}
+       <h3 class="sec">Fluids &amp; glucose 輸液與血糖</h3>
+       <ul>
+         <li>維持輸液（4-2-1）：<b>${Math.round(b.maint)} mL/h</b>，用等張含鈉溶液（低張液會造成低血鈉）。</li>
+         <li>容積 bolus：<b>${Math.round(b.bolus)} mL</b>（10 mL/kg）平衡晶體液，依反應重複。</li>
+         <li>估計血容量 EBV：<b>${Math.round(b.ebv)} mL</b>；失血超過 EBV 的 15%（約 <b>${Math.round(b.ebv*0.15)} mL</b>）即考慮輸血。</li>
+         <li>輸紅血球 10–15 mL/kg（= <b>${Math.round(b.wt*10)}–${Math.round(b.wt*15)} mL</b>）可提升 Hb 約 2–3 g/dL。</li>
+         ${(b.age||99)<1||on('exprem')?'<li><b>嬰兒需含糖維持液</b>（如 1–2% 葡萄糖的等張液）並每小時監測血糖。</li>':'<li>健康兒童短時間手術不需含糖輸液；長時間或禁食過久則監測血糖。</li>'}
+       </ul>
+       <h3 class="sec">Temperature 體溫</h3>
+       <ul><li>體表面積比例大、散熱快：提高手術室溫度（嬰兒 &gt; 24 °C）、forced-air warming、輸液加溫、濕熱交換器，並持續測核心體溫。</li></ul>
+       ${box('bad','Laryngospasm 喉痙攣處置（最常見的小兒麻醉急症）',[
+         '移除刺激、100% O₂、下顎前推並在 Larson’s point 加壓、持續正壓 CPAP。',
+         `仍未解除：propofol 0.5–1 mg/kg = <b>${Math.round(b.wt*0.5)}–${Math.round(b.wt)} mg</b>。`,
+         `完全阻塞或去氧飽和：suxamethonium 1–2 mg/kg IV = <b>${Math.round(b.wt)}–${Math.round(b.wt*2)} mg</b>（無靜脈管路時 IM 4 mg/kg = <b>${Math.round(b.wt*4)} mg</b>）+ atropine <b>${Math.max(0.1,r1(b.wt*0.02)).toFixed(2)} mg</b>。`,
+         '解除後注意負壓性肺水腫。'
+       ])}
+       ${box('warn','Emergence delirium 甦醒期躁動',[
+         '學齡前兒童與 sevoflurane 麻醉後常見，且與疼痛無關也會發生。',
+         `預防：propofol 1 mg/kg = <b>${Math.round(b.wt)} mg</b> 於手術結束時，或 dexmedetomidine 0.3–0.5 µg/kg = <b>${r1(b.wt*0.3)}–${r1(b.wt*0.5)} µg</b>；確實止痛；安靜甦醒環境與家長陪同。`
+       ])}
+       ${P[0]==='paed_ent'?box('bad','Tonsillectomy 特別注意',[
+         '<b>術後出血</b>：再次手術屬飽胃（吞入血液）+ 低血容 + 氣道有血 —— 兩支抽吸、備血、RSI、有經驗者執行。',
+         'OSA 兒童對鴉片類異常敏感：劑量減半、避免 codeine（絕對禁用於兒童扁桃腺術後）、術後血氧監測。',
+         'Dexamethasone 0.15 mg/kg 可減少疼痛與嘔吐；NSAID（ibuprofen）不增加出血風險，可安心使用。'
+       ]):''}
+       ${P[0]==='paed_strab'?box('warn','Strabismus surgery',[
+         '<b>動眼心反射</b>：牽拉眼外肌造成心搏過緩甚至停止 —— 請外科停止牽拉，必要時 atropine <b>'+Math.max(0.1,r1(b.wt*0.02)).toFixed(2)+' mg</b>。',
+         '術後嘔吐率高：至少兩種止吐藥，並減少鴉片類。'
+       ]):''}
+       ${P[0]==='paed_pylor'?box('bad','Pyloromyotomy',[
+         '<b>這是內科急症，不是外科急症</b> —— 先矯正低血氯、低血鉀性代謝性鹼中毒與脫水，再進手術室。',
+         '術前放鼻胃管抽吸胃內容；誘導以 RSI 進行。',
+         '術後呼吸暫停風險（鹼中毒造成中樞抑制）—— 術後呼吸監測。'
+       ]):''}
+       ${P[0]==='paed_foreign'?box('bad','Airway foreign body',[
+         '與耳鼻喉科事前講好步驟：共享氣道、保留自主呼吸的吸入誘導通常較安全（正壓可能把異物推得更深）。',
+         '備好硬式支氣管鏡、各式抽吸與取物鉗；取出瞬間可能喉痙攣或氣道水腫。'
+       ]):''}
+       ${P[0]==='paed_mri'?box('warn','Remote-site sedation 遠端照護',[
+         '磁場相容的監測與輸液幫浦、延長管路、病人在磁場內無法直接接觸 —— 事前決定好緊急時的撤出流程。',
+         '與手術室同等級的監測與急救設備（含 EtCO₂、抽吸、氧氣與急救藥）。'
+       ]):''}
+    `));
+  }
+
+  /* ============ 4c. obstetric specifics ============ */
+  if(b.obs){
+    const cs = P[0]==='csect'||P[0]==='csect_em';
+    out.push(card('Obstetric specifics 產科重點','<span class="pill">Obstetric</span>',
+      `<h3 class="sec">Physiology 生理變化</h3>
+       <ul>
+         <li><b>主動脈腔靜脈壓迫</b>：20 週後一律左側傾斜 15° 或手動將子宮左推，直到胎兒娩出。</li>
+         <li><b>去氧飽和極快</b>：功能性餘氣量下降、耗氧量增加 —— 全身麻醉前充分預氧（FiO₂ 1.0，3 分鐘或 8 次深呼吸），並用鼻導管維持窒息氧合。</li>
+         <li><b>氣道</b>：黏膜水腫、乳房肥大、Mallampati 分級會隨產程惡化 —— 備 <b>6.0–7.0 mm</b> 氣管內管、短柄喉鏡與影像喉鏡，第一人即用最有把握的方式。</li>
+         <li><b>一律視為飽胃</b>：所有全身麻醉以 RSI 進行。</li>
+       </ul>
+       ${cs?`<h3 class="sec">Technique for caesarean 剖腹產麻醉</h3>
+       <ul>
+         ${on('epiduralin')?'<li><b>硬脊膜外導管已在位</b>：以 2% lidocaine + adrenaline 或 0.5% bupivacaine 分次 top-up，可在推床移動時即開始給藥以爭取時間。</li>':''}
+         <li>${P[0]==='csect_em'&&!on('epiduralin')?'<b>Category 1 且無導管在位：直接全身麻醉 + RSI</b>，目標決定到娩出 30 分鐘內。':'<b>首選神經軸麻醉</b>（母體死亡率較低、可清醒迎接新生兒、術後止痛佳）。'}</li>
+         <li>阻斷高度目標 <b>T4</b>（冰或輕觸測試）—— 不足時以不適與噁心表現，寧可追加也不要忍。</li>
+         <li>預防性 phenylephrine 輸注 25–50 µg/min 自注射後即開始，可大幅減少低血壓與胎兒酸血症。</li>
+         ${P[0]==='csect_em'?'<li>全身麻醉時注意<b>術中知曉</b>：娩出後立即給足量吸入麻醉劑（≥ 0.75 MAC）與鴉片類，建議使用 processed EEG。</li>':''}
+       </ul>`:''}
+       <h3 class="sec">Uterotonics 子宮收縮劑</h3>
+       ${tbl(['Drug','Dose','Caution'],[
+         ['Oxytocin','3 U 緩慢靜脈注射（可重複），續 2.5–10 U/h 輸注','快速大劑量造成血管擴張、低血壓與心搏過速'],
+         ['Ergometrine','0.5 mg IM 或 0.2 mg 緩慢 IV','<b>高血壓與子癇前症禁用</b>；嘔吐率高'],
+         ['Carboprost','250 µg IM，每 15 分鐘，最多 2 mg','<b>氣喘慎用或避免</b>；支氣管痙攣、發燒、腹瀉'],
+         ['Misoprostol','800 µg 直腸給藥','發燒與顫抖'],
+         ['Tranexamic acid','1 g 靜脈注射，出血 3 小時內越早越好','再出血可於 30 分鐘後重複 1 g'],
+       ],'stack')}
+       ${box('warn','Neuraxial 禁忌與注意',[
+         '血小板數、凝血功能、是否使用抗凝劑（產科 VTE 預防很常見 —— 確認最後一劑 enoxaparin 的時間，預防劑量需間隔 12 h、治療劑量 24 h）。',
+         '局部感染、絨毛膜羊膜炎合併敗血症、拒絕、未矯正的低血容。',
+         '高位脊髓阻斷：呼吸困難、手部麻木、低血壓與意識改變 —— 備好插管與升壓劑。'
+       ])}
+       ${box('warn','Post-dural puncture headache',[
+         '產婦風險特別高。姿勢性頭痛、頸部僵硬、畏光；先排除其他原因（子癇前症、腦靜脈栓塞、硬腦膜下出血）。',
+         '保守處理：止痛、補充水分、咖啡因。持續或嚴重者可施行 epidural blood patch。'
+       ])}
+       ${box('ok','Neonatal preparation 新生兒準備',[
+         '通知小兒科／新生兒科到場，確認保溫台、復甦用具與 naloxone 可用。',
+         '延遲斷臍 60 秒對新生兒有益；與產科確認是否採行。'
+       ])}
+    `));
+  }
+
+  /* ============ 5. monitoring ============ */
+  const mon=['Standard ASA monitoring：SpO₂、ECG、NIBP、capnography、temperature'];
+  if(P[2]===3||on('as')||on('pulmhtn')||on('chf')||urg==='emergency'||morbid)
+    mon.push('<b>Arterial line</b>'+(on('as')||on('pulmhtn')?'（<b>誘導前</b>置放）':'')+' —— 逐跳血壓與血氣／電解質');
+  if(P[2]===3||on('chf')||on('pulmhtn')||on('hd')) mon.push('中央靜脈導管（升壓劑、容積評估；肺高壓時可測 CVP 作為右心趨勢）');
+  if(P[2]===3) mon.push('大口徑周邊靜脈 ×2（16–18 G）+ 輸液加溫器');
+  if(on('as')||on('chf')||on('pulmhtn')||P[0]==='cardiac') mon.push('經食道心臟超音波或經胸超音波（容積與收縮功能即時判讀）');
+  mon.push('<b>定量 neuromuscular monitoring（TOF ratio）</b> —— 拔管前須 TOF ratio ≥ 0.9'+(morbid||on('osa')?'，此病人殘餘阻斷風險特別高':''));
+  if(obese||on('mh')||s.apfel>=3||on('frail')) mon.push('Processed EEG（BIS）—— TIVA、高齡與肥胖避免過深麻醉');
+  if(on('dm')||on('dmins')) mon.push('每小時血糖');
+  if(P[2]===3||+$('dur').value>=2) mon.push('主動保溫（forced-air warming）+ 核心體溫，目標 &gt; 36 °C');
+  if(on('cied')) mon.push('外部去顫貼片 + 可觸脈搏／波形監測（電燒會干擾 ECG）');
+  if(b.paed){
+    mon.push('小兒專用壓脈帶、小死腔回路與適當大小的面罩；嬰兒優先用聽診器或脈搏波形確認心跳');
+    mon.push('<b>持續核心體溫</b>（食道或直腸）+ 保溫設備 —— 小兒低體溫進展極快');
+    mon.push('精準輸液：使用注射幫浦或 burette，避免不慎大量輸注');
+    if((b.age||99)<1||on('exprem')) mon.push('血糖監測（嬰兒糖原儲備少）');
+  }
+  if(b.obs){
+    mon.push('<b>大口徑靜脈 ×2</b> + 血品可及（依出血風險備血或交叉配血）');
+    mon.push('子宮左推或左側傾斜 15°，並於誘導前即擺好位置');
+    mon.push('胎心監測（依產科需求，尤其非產科手術與術前後）');
+    if(on('preeclampsia')||on('praevia')||P[0]==='obs_pph') mon.push('動脈導管（嚴重子癇前症、預期大量出血）+ 尿量監測');
+  }
+
+  out.push(card('Monitoring &amp; access 監測與管路','',`<ul>${mon.map(m=>`<li>${m}</li>`).join('')}</ul>`));
+
+  /* ============ 6. intra-op targets ============ */
+  const mapTarget = b.paed
+      ? ((b.age||99)<1 ? '嬰兒 MAP 約 <b>≥ 40–45 mmHg</b>（新生兒至少等於其矯正妊娠週數），並以心跳、末梢灌流與尿量綜合判讀'
+        : (b.age||99)<6 ? 'MAP 約 <b>≥ 50–55 mmHg</b>，心搏過緩即視為警訊（兒童心輸出量依賴心跳）'
+        : 'MAP 約 <b>≥ 55–65 mmHg</b>，依年齡基礎值調整')
+    : b.obs ? '收縮壓維持 <b>≥ 基礎值 90%</b>（子宮胎盤灌流無自我調節，完全依賴母體血壓）'
+    : on('as')||on('pulmhtn') ? '維持接近病人平時血壓，MAP 下降不超過基礎值 10–15%'
+    : on('cad')||on('cva')||on('ckd')||on('htn') ? 'MAP ≥ 70–75 mmHg 或不低於基礎值 20%'
+    : 'MAP ≥ 65 mmHg 且不低於基礎值 20%';
+  const vt6=Math.round(b.pbw*6), vt8=Math.round(b.pbw*8);
+  const tgt=[
+    ['Blood pressure', mapTarget+'；累積低血壓時間與心肌、腎損傷相關'],
+    ['Ventilation', b.paed
+      ? `Vt <b>${vt6}–${vt8} mL</b>（6–8 mL/kg）、PEEP 5 cmH₂O、吸氣壓力上限優先於固定潮氣容積；嬰兒死腔比例大，用小死腔回路與適當的呼吸速率（嬰兒 25–30、幼兒 20–25、學齡 15–20 次/分）`
+      : `Vt <b>${vt6}–${vt8} mL</b>（6–8 mL/kg PBW ${r1(b.pbw)} kg）、PEEP 5 cmH₂O 起、plateau &lt; 16 cmH₂O driving pressure、每小時 recruitment`+(P[4]==='thor'?'；單肺通氣時 Vt 4–5 mL/kg PBW、容許高碳酸血症':'')],
+    ['Oxygenation', '維持 SpO₂ 94–98%，避免例行高濃度氧'+(on('copd')?'；COPD 目標 88–92%':'')],
+    ['Fluids', P[2]===3?'目標導向輸液（每搏變異量或心輸出量），避免過量晶體；平衡晶體液優先':'平衡晶體液，依失血與尿量維持血容；短小手術不需過度輸液'],
+    ['Transfusion', `Hb trigger 7 g/dL（心血管疾病 8 g/dL）${on('cad')?'；此病人用 <b>8 g/dL</b>':''}`+(P[2]===3?'；出血時早期給 tranexamic acid <b>1 g</b> + 依 ROTEM/TEG 補充':'')],
+    ['Glucose', (on('dm')||on('dmins'))?'140–180 mg/dL，每小時監測；避免 &lt; 110':'無糖尿病者不需例行監測，長時間手術可抽一次'],
+    ['Temperature', '核心 &gt; 36 °C（低體溫增加出血、傷口感染與心臟事件）'],
+  ];
+  out.push(card('Intra-operative targets 術中目標','',tbl(['Domain','Target'],tgt,'stack')));
+
+  /* ============ 7. analgesia + PONV ============ */
+  const mm=[];
+  mm.push(b.wt<50
+    ? `Paracetamol <b>${Math.round(b.wt*15)} mg</b> IV q6h（15 mg/kg，體重 &lt; 50 kg）`+(on('cirrhosis')?'；肝硬化減量至每日 ≤ 2 g':'')
+    : `Paracetamol <b>1 g</b> IV q6h（每日上限 4 g）`+(on('cirrhosis')?'；肝硬化減量至每日 ≤ 2 g':''));
+  if(b.paed)
+    mm.push((b.age||99)<0.25
+      ? '<b>3 個月以下不給 NSAID</b>；以 paracetamol 為主，必要時小劑量嗎啡並加強監測'
+      : `Ibuprofen 10 mg/kg = <b>${Math.round(b.wt*10)} mg</b> q8h 定時給 —— 脫水、腎功能異常或出血風險時避免`);
+  else if(!on('ckd')&&!on('hd')&&!(numv('cr')>1.5)&&!on('bleed')&&!on('cirrhosis')&&b.age<75)
+    mm.push('NSAID（如 ketorolac 15–30 mg 或 parecoxib 40 mg）—— 確認止血完成且外科同意');
+  else mm.push('<b>避免 NSAID</b>（'+[on('ckd')||on('hd')||numv('cr')>1.5?'腎功能':'',on('bleed')?'出血風險':'',on('cirrhosis')?'肝硬化':'',b.age>=75?'高齡':''].filter(Boolean).join('、')+'）');
+  if(P[5]!=='—') mm.push(`<b>${esc(P[5].replace(/&amp;/g,'&'))}</b> —— 術前或術畢執行`);
+  mm.push(`Local anaesthetic 最大劑量（以 ${obese?'IBW '+r1(b.ibw):'TBW '+r1(b.wt)} kg 計）：lidocaine <b>${Math.round((obese?b.ibw:b.wt)*4.5)} mg</b>（加腎上腺素 <b>${Math.round((obese?b.ibw:b.wt)*7)} mg</b>）、bupivacaine/levobupivacaine <b>${Math.round((obese?b.ibw:b.wt)*2)} mg</b>、ropivacaine <b>${Math.round((obese?b.ibw:b.wt)*3)} mg</b>`);
+  if(on('osa')||s.stopbang>=5||morbid) mm.push('<b>Opioid-sparing 為原則</b>：OSA／肥胖病人避免長效鴉片類與 benzodiazepine，以區域阻斷與非鴉片類為主');
+  else mm.push('Opioid 僅作補救：短效滴定，並在 PACU 評估呼吸速率與鎮靜程度');
+  if(P[2]>=2) mm.push(`考慮 ketamine 低劑量 0.25–0.5 mg/kg（= <b>${Math.round(b.abw*0.25)}–${Math.round(b.abw*0.5)} mg</b>）或 lidocaine infusion 1–1.5 mg/kg/h，作為鴉片類節約`);
+  if(on('seizure')) mm.push('癲癇：維持抗癲癇藥（可改靜脈劑型），避免 tramadol 與高劑量 pethidine');
+  if(b.paed){
+    mm.push('<b>兒童絕對禁用 codeine 與 tramadol</b>（CYP2D6 超快代謝者致死案例），尤其扁桃腺手術後');
+    if(/caudal|Caudal/.test(P[5])) mm.push(`Caudal block（Armitage）：0.25% levobupivacaine 或 ropivacaine，薦椎區 0.5 mL/kg = <b>${r1(b.wt*0.5)} mL</b>、腰薦區 1 mL/kg = <b>${r1(b.wt)} mL</b>（單次上限 20 mL）`);
+    mm.push('疼痛評估用年齡合適的量表：FLACC（&lt; 4 歲或無法表達）、Wong-Baker 臉譜（4–7 歲）、數字量表（&gt; 7 歲）');
+  }
+  if(b.obs){
+    mm.push('鞘內嗎啡 100 µg 可提供 18–24 小時止痛；若採全身麻醉則以 TAP 或 QL block 取代');
+    mm.push('NSAID 與 paracetamol 規律給（非 PRN）'+(on('preeclampsia')?'；<b>子癇前症合併腎功能異常或血小板低下時避免 NSAID</b>':'')+'；哺乳可用 paracetamol、ibuprofen 與短效嗎啡，避免 codeine 與 tramadol');
+  }
+
+  const ponv=[];
+  const n=s.apfel;
+  ponv.push(`${s.povoc?'POVOC':'Apfel'} ${n} 項（${s.apfelItems.join('、')||'無'}）→ 無預防時約 ${s.ponvRisk}%。`);
+  if(b.paed){
+    const dex=Math.min(8,r1(b.wt*0.15)), ond=Math.min(4,r1(b.wt*0.1));
+    if(n<=1) ponv.push(`給 1 種藥：dexamethasone 0.15 mg/kg = <b>${dex} mg</b>。`);
+    else ponv.push(`給 2 種藥：dexamethasone 0.15 mg/kg = <b>${dex} mg</b> + ondansetron 0.1 mg/kg = <b>${ond} mg</b>（上限 4 mg）。`);
+    if(n>=3) ponv.push('高風險：再加上 TIVA 以 propofol 維持、避免 nitrous oxide、確實補足輸液，並盡量以區域阻斷取代鴉片類。');
+    ponv.push('兒童嘔吐發生率約為成人兩倍，且脫水與電解質失衡進展快 —— 預防比救援重要。');
+  }else{
+    if(n<=1) ponv.push('給 1 種藥：dexamethasone <b>4–8 mg</b> 誘導後。');
+    else if(n===2) ponv.push('給 2 種藥：dexamethasone <b>4–8 mg</b>（誘導後）+ ondansetron <b>4 mg</b>（手術結束前）。');
+    else ponv.push(`給 ≥ 3 種藥：dexamethasone <b>4–8 mg</b> + ondansetron <b>4 mg</b> + ${on('dementia')||b.age>=70?'droperidol 0.625 mg 或 aprepitant 40 mg PO（高齡避免 haloperidol／scopolamine 以免譫妄）':'droperidol 0.625–1.25 mg 或 aprepitant 40 mg PO'}，並採 <b>TIVA</b>、避免 nitrous oxide、盡量減少鴉片類。`);
+  }
+  if(b.obs) ponv.push('剖腹產：神經軸麻醉下的噁心多半來自低血壓 —— 先把血壓拉回基礎值 90%，再考慮止吐藥；ondansetron 可在夾臍後給予。');
+  if(on('dm')||on('dmins')) ponv.push('糖尿病：dexamethasone 仍可給，但預期血糖上升 —— 加強監測。');
+  ponv.push('救援用藥請選與預防<b>不同</b>類別的藥物。');
+
+  out.push(card('Analgesia &amp; PONV 止痛與術後噁心嘔吐',
+    `<span class="pill ${n>=3?'warn':'ok'}">PONV ≈ ${s.ponvRisk}%</span>`,
+    `<h3 class="sec">Multimodal analgesia</h3><ul>${mm.map(m=>`<li>${m}</li>`).join('')}</ul>
+     <h3 class="sec">PONV prophylaxis</h3><ul>${ponv.map(m=>`<li>${m}</li>`).join('')}</ul>
+     ${box('warn','Local anaesthetic systemic toxicity (LAST)',[
+       '徵象：口周麻木、耳鳴、躁動 → 抽搐 → 心律不整／心跳停止。',
+       `處理：停止注射、控制氣道、抽搐用 benzodiazepine；<b>Intralipid 20%</b> bolus 1.5 mL/kg = <b>${Math.round(b.lbm*1.5)} mL</b>（以 LBW），接著 0.25 mL/kg/min 輸注，必要時 bolus 可再給兩次。`,
+       '心跳停止時腎上腺素改小劑量（≤ 1 µg/kg），避免 vasopressin、鈣離子阻斷劑與局部麻醉劑類抗心律不整藥。'
+     ])}`));
+
+  /* ============ 8. post-op ============ */
+  let dispo, dReason=[];
+  if(b.paed){
+    if(P[2]===3||(b.age||99)<0.5||on('chd')||urg==='emergency'){
+      dispo=['小兒加護病房 PICU / NICU','bad'];
+      if(P[2]===3) dReason.push('高風險術式');
+      if((b.age||99)<0.5) dReason.push('六個月以下嬰兒');
+      if(on('chd')) dReason.push('先天性心臟病');
+      if(urg==='emergency') dReason.push('急診手術');
+    } else if(on('exprem')||on('adenotonsil')||on('osa')||on('syndrome')||P[0]==='paed_ent'){
+      dispo=['延長 PACU 觀察 → 需血氧監測的病房床','warn'];
+      if(on('exprem')) dReason.push('早產兒（術後呼吸暫停風險）');
+      if(on('osa')||on('adenotonsil')) dReason.push('OSA／腺樣體肥大');
+      if(on('syndrome')) dReason.push('症候群性氣道');
+      if(P[0]==='paed_ent') dReason.push('扁桃腺術後出血風險');
+    } else {
+      dispo=['PACU → 病房'+(P[2]===1&&urg==='elective'&&!on('exprem')?'（符合日間手術條件）':''),'ok'];
+      dReason.push('風險低、術式短小');
+    }
+  } else if(P[2]===3||urg==='emergency'||on('pulmhtn')||(on('as')&&P[2]>=2)||s.ariscat>=45||(on('chf')&&P[2]>=2)){
+    dispo=['ICU / HDU','bad'];
+    if(P[2]===3) dReason.push('高風險術式');
+    if(urg==='emergency') dReason.push('急診手術');
+    if(on('pulmhtn')) dReason.push('肺動脈高壓');
+    if(on('as')) dReason.push('重度 AS');
+    if(on('chf')) dReason.push('心衰竭');
+    if(s.ariscat>=45) dReason.push('ARISCAT 高風險（PPC 42%）');
+  } else if(s.rcri>=2||s.ariscat>=26||s.stopbang>=5||on('hd')||morbid||(on('frail')&&P[2]>=2)){
+    dispo=['Extended PACU → monitored ward bed','warn'];
+    if(s.rcri>=2) dReason.push('RCRI ≥ 2');
+    if(s.ariscat>=26) dReason.push('ARISCAT 中風險');
+    if(s.stopbang>=5) dReason.push('OSA 高風險，需延長血氧監測');
+    if(on('hd')) dReason.push('透析');
+    if(morbid) dReason.push('BMI > 40');
+    if(on('frail')) dReason.push('衰弱');
+  } else {
+    dispo=['PACU → ward'+(P[2]===1&&urg==='elective'&&!on('osa')&&s.rcri===0?'（符合日間手術條件）':''),'ok'];
+    dReason.push('風險評分皆低');
+  }
+
+  const po=[];
+  po.push(`<b>Disposition</b>：${dispo[0]}${dReason.length?`（${dReason.join('、')}）`:''}`);
+  po.push('拔管條件：清醒配合、<b>TOF ratio ≥ 0.9</b>、潮氣量足夠、核心體溫 &gt; 36 °C、疼痛與 PONV 已處理。');
+  if(on('osa')||s.stopbang>=5) po.push('<b>OSA</b>：半坐臥、持續脈搏血氧監測至不再需要鴉片類、第一晚恢復自家 CPAP；避免病房 PRN 鎮靜劑。');
+  if(!b.paed&&s.rcri>=1&&b.age>=45) po.push('<b>MINS surveillance</b>：術後 0、24、48 h 測 high-sensitivity troponin；升高即使無症狀也要處置（多數 MINS 無胸痛）。');
+  if(b.paed){
+    po.push(`止痛接續：paracetamol 15 mg/kg = <b>${Math.round(b.wt*15)} mg</b> q6h 與 ibuprofen 10 mg/kg = <b>${Math.round(b.wt*10)} mg</b> q8h <b>定時給</b>，不要 PRN；嗎啡只作救援。`);
+    po.push('盡早恢復進食飲水（清醒且無噁心即可），早期由家長陪伴安撫可明顯減少躁動與止痛需求。');
+    if(on('exprem')) po.push('<b>早產兒：術後呼吸暫停監測至少 12 小時</b>，連續血氧與呼吸監測，當日不得出院。');
+    if(on('osa')||on('adenotonsil')||P[0]==='paed_ent') po.push('OSA 兒童：鴉片類減半、持續血氧監測、半坐臥；<b>codeine 與 tramadol 絕對禁用</b>。');
+    if(P[0]==='paed_ent') po.push('衛教家屬：術後 5–10 天為出血高峰期，吐血或頻繁吞嚥立即返院。');
+    po.push('輸液：恢復進食前以維持量 '+Math.round(b.maint)+' mL/h 的等張液給予，並監測血鈉。');
+  }
+  if(b.obs){
+    po.push('子宮收縮與陰道出血量監測；持續出血先想子宮收縮不良，依子宮收縮劑階梯處理。');
+    po.push('鞘內嗎啡者：術後 <b>24 小時</b> 呼吸速率與鎮靜程度監測，並避免再加全身性長效鴉片類。');
+    po.push('產科 VTE 風險評分：剖腹產本身即為中度風險，依評分給預防性 LMWH；神經軸導管拔除後 ≥ 4 小時才給第一劑。');
+    if(on('preeclampsia')||on('hellp')) po.push('子癇前症：MgSO₄ 續用至產後 24 小時，持續監測血壓、尿量、反射與血小板；產後 72 小時內仍可能發生子癇。');
+    po.push('支持哺乳：止痛藥選擇以哺乳安全為前提，並協助早期肌膚接觸。');
+  }
+  if(on('cad')||on('stent')||on('aspirin')) po.push('術後盡早恢復 aspirin'+(on('p2y12')?'與 P2Y12（與外科確認止血後，通常 24–72 h 內）':''));
+  if(on('doac')||on('warfarin')) po.push('抗凝劑恢復時機：低出血風險 24 h、高出血風險 48–72 h；期間用機械式預防。');
+  po.push('VTE 預防：'+(P[2]>=2?'藥物 + 機械式（除非出血風險高）；骨科大手術依 protocol 延長療程':'早期下床 + 機械式，依術式評估藥物預防')+'。神經軸導管在位時依 ASRA 時程安排給藥。');
+  if(on('dm')||on('dmins')) po.push('血糖：恢復飲食前用 sliding scale，目標 140–180 mg/dL；SGLT2 抑制劑待正常進食且無 ketosis 才恢復。');
+  if(on('steroid')) po.push('類固醇：大手術後 stress dose 持續 24–48 h 再漸減回原劑量。');
+  if(on('frail')||b.age>=70||on('dementia')) po.push('譫妄預防：定向感提示、助聽器與眼鏡歸還、夜間睡眠、早期下床與進食、避免 benzodiazepine 與抗膽鹼藥；每班做 CAM 評估。');
+  if(on('copd')||s.ariscat>=26) po.push('肺部照護：誘發式肺量計、深呼吸、早期下床、良好止痛以利咳嗽；必要時胸腔物理治療或 CPAP。');
+  if(on('ckd')||on('hd')||s.rcri>=1) po.push('腎臟：避免腎毒性藥與低血壓，監測尿量與肌酸酐；透析病人與腎臟科安排術後透析時程。');
+  if(P[0]==='csect'||on('preg')) po.push('產科：子宮收縮與出血量監測、早期哺乳支持、VTE 風險評分。');
+
+  const watch=[];
+  watch.push('低血壓或心搏過速持續 → 排除出血、心肌缺血、敗血症');
+  if(on('cad')||s.rcri>=1) watch.push('任何新的胸痛、心律不整、呼吸困難或 troponin 上升');
+  if(on('osa')) watch.push('間歇性去氧飽和、打鼾合併呼吸暫停、鴉片類後嗜睡');
+  watch.push('拔管後再度呼吸衰竭 —— 殘餘神經肌肉阻斷是最常被忽略的原因');
+  if(on('mh')) watch.push('術後 24 h 仍需監測體溫、EtCO₂ 與 CK（MH 可延遲發作）');
+  if(on('cirrhosis')) watch.push('肝性腦病、腹水增加、腎功能惡化（HRS）');
+
+  out.push(card('Post-operative management 術後處理',
+    `<span class="pill ${dispo[1]}">${esc(dispo[0].split('（')[0])}</span>`,
+    `<ul>${po.map(p=>`<li>${p}</li>`).join('')}</ul>
+     ${box('warn','Watch for 術後警訊',watch)}`));
+
+  $('out').innerHTML = out.join('');
+}
+
+/* ---------------- wiring ---------------- */
+document.addEventListener('input', e => { if(e.target.closest('.left')) render(); });
+document.addEventListener('change', e => { if(e.target.closest('.left')) render(); });
+
+$('bCopy').addEventListener('click', async () => {
+  const txt = ($('out').innerText||'').trim();
+  try{ await navigator.clipboard.writeText(txt); $('bCopy').textContent='已複製 ✓';
+    setTimeout(()=>$('bCopy').textContent='複製計劃',1600); }
+  catch(err){ $('bCopy').textContent='無法複製'; setTimeout(()=>$('bCopy').textContent='複製計劃',1600); }
+});
+
+$('bClear').addEventListener('click', () => {
+  document.querySelectorAll('.left input').forEach(i=>{ if(i.type==='checkbox') i.checked=false; else i.value=''; });
+  document.querySelectorAll('.left select').forEach(s=>s.selectedIndex=0);
+  render();
+});
+
+const DEMOS=[
+  ['成人', {age:72,wt:84,ht:163,spo2:94,hb:10.8,cr:1.6}, {sex:'M',mets:'poor',proc:'lap',urg:'elective',dur:'3',mp:'3',mo:'0'},
+    ['cad','htn','copd','osa','snore','tired','dmins','ckd','aspirin','gerd','frail']],
+  ['小兒', {age:4,wt:17,ht:103,spo2:98,hb:12.2,cr:0.4}, {sex:'M',mets:'good',proc:'paed_ent',urg:'elective',dur:'1',mp:'2',mo:'0'},
+    ['adenotonsil','osa','snore','apnea','asthma','parent']],
+  ['產科', {age:32,wt:78,ht:160,spo2:98,hb:10.5,cr:0.7}, {sex:'F',mets:'good',proc:'csect',urg:'elective',dur:'1',mp:'3',mo:'0'},
+    ['preg','preeclampsia','gerd','pphrisk','ponv']],
+];
+let demoI=0;
+function applyDemo(i){
+  const [,nums,sels,checks]=DEMOS[i];
+  for(const k in nums) $(k).value=nums[k];
+  for(const k in sels) $(k).value=sels[k];
+  document.querySelectorAll('.left input[type=checkbox]').forEach(c=>c.checked=false);
+  checks.forEach(id=>{ if($(id)) $(id).checked=true; });
+  render();
+  $('bDemo').textContent='範例：'+DEMOS[(i+1)%DEMOS.length][0];
+}
+$('bDemo').addEventListener('click', () => { applyDemo(demoI); demoI=(demoI+1)%DEMOS.length; });
+$('bDemo').textContent='範例：成人';
+
+render();
+}
+
+/* service worker — only over http(s); opening the file directly stays uncached */
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
